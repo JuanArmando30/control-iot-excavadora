@@ -75,7 +75,7 @@ const AYUDA = {
   pulso: "Pulso: cada toque envía una orden. Izquierda: conducción · derecha: brazo y pala.",
   joystick: "Joystick: arrastra una perilla (una a la vez); al soltar vuelve al centro y se envía DETENER.",
   voz: "Voz: habla con naturalidad; puedes encadenar órdenes con «y luego». Di «alto» para detener al instante.",
-  giro: "Giroscopio: inclina despacio para conducir; con el teléfono nivelado, muévelo de golpe hacia arriba o abajo (brazo) o hacia la izquierda o derecha (pala). Luz, sonido, encendido y DETENER con sus botones. «Gestos» muestra la guía.",
+  giro: "Giroscopio: inclina despacio para conducir; con el teléfono nivelado, muévelo de golpe hacia arriba o abajo (brazo) o hacia la izquierda o derecha (pala); también puedes deslizar el dedo sobre el teléfono dibujado para la pala. Luz, sonido, encendido y DETENER con sus botones. «Gestos» muestra la guía.",
   tactil: "Táctil: desliza el dedo (o arrastra con el mouse) en línea recta; cada deslizamiento envía una orden. Brazo, pala y accesorios con botones.",
   ia: "IA: ✊ puño y mueve la mano para conducir, ✌️ victoria para brazo y pala, 👍 🤟 ☝️ sostenidos para luz, sonido y encendido. ✋ mano abierta = DETENER.",
 };
@@ -148,17 +148,47 @@ async function alGestoTelefono(g) {
   if (!puedeMover()) { explicarBloqueo(); return; }
   if (mantener.dir) return;                          // una orden a la vez (no debería pasar: los gestos piden el teléfono nivelado)
   vibrar(25);
+  if (g.tipo === "pala") marcarPala(g.dir);
   giroEstado(`${nombre}: enviando…`);
   const r = await enviar(cmd.codigo, O.giroscopio);
   if (r?.ok) giroEstado(`${nombre} ✓`, "ok");
   else if (r) giroEstado(`${nombre}: no se pudo enviar.`, "error");
 }
 
+function marcarPala(dir) {
+  const m = $("nivel").querySelector(`[data-pala="${dir}"]`);
+  m?.classList.add("on");
+  setTimeout(() => m?.classList.remove("on"), 700);
+}
+
+/* Respaldo táctil: deslizar el dedo (o arrastrar con el mouse) sobre el teléfono dibujado mueve la pala. */
+{
+  const zona = $("nivel");
+  let ini = null;
+  zona.addEventListener("pointerdown", (e) => {
+    if (modo !== "giro") return;
+    ini = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    try { zona.setPointerCapture(e.pointerId); } catch { /* */ }
+  });
+  zona.addEventListener("pointerup", (e) => {
+    if (!ini || e.pointerId !== ini.id) return;
+    const dx = e.clientX - ini.x, dy = e.clientY - ini.y;
+    ini = null;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < 1.5 * Math.abs(dy)) {
+      giroEstado("Para mover la pala, desliza a la izquierda o a la derecha sobre el teléfono.", "aviso");
+      return;
+    }
+    if (giroscopio.dir || mantener.dir) { giroEstado("Para mover la pala, primero nivela el teléfono (deja de conducir).", "aviso"); return; }
+    alGestoTelefono({ tipo: "pala", dir: dx < 0 ? "izquierda" : "derecha" });
+  });
+  zona.addEventListener("pointercancel", () => { ini = null; });
+}
+
 /** Guía de gestos en una ventana (en el teléfono no roba espacio al indicador). Pausa el giroscopio mientras se lee. */
 const GUIA_GIRO = [
   ["📱", "Conducir", "Inclina el teléfono despacio: lejos de ti avanza, hacia ti retrocede, a los lados gira. Vuelve a la postura neutral para detener."],
   ["↕️", "Brazo", "Con el teléfono nivelado, levántalo de golpe (sube) o bájalo de golpe (baja). Un golpe = una orden."],
-  ["↔️", "Pala", "Con el teléfono nivelado, empújalo de golpe hacia la izquierda o la derecha, sin girarlo (como deslizarlo unos 10 cm en el aire), y regrésalo con calma. Un empujón = una orden."],
+  ["↔️", "Pala", "Con el teléfono nivelado, empújalo de golpe hacia la izquierda o la derecha, sin girarlo (como deslizarlo unos 10 cm en el aire), y regrésalo con calma. Un empujón = una orden. También puedes deslizar el dedo a la izquierda o derecha sobre el teléfono dibujado."],
   ["🎯", "Centrar", "Toma la postura actual como neutral (por ejemplo, si cambias de posición)."],
   ["🔘", "Luz, sonido, encendido y DETENER", "Con sus botones. Inclinar de más o perder el sensor también detiene el carrito."],
 ];

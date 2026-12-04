@@ -62,6 +62,8 @@ En Monitoreo (Eventos WSS) cada caso debe mostrar **un solo** DETENER, salvo D2b
 | G7b | Nivelado: empuja el teléfono de golpe a la izquierda / derecha (sin girarlo, ~10 cm) y regrésalo con calma | Pala izquierda / derecha, **una** orden por empujón (regresarlo no manda la pala contraria); no conduce a los lados |
 | G7g | Empújalo de golpe hacia adelante / atrás, o ladéalo despacio | No mueve la pala (adelante/atrás no es gesto; ladear despacio conduce) |
 | G7h | Repite G7 y G7b con el teléfono en horizontal | Arriba/abajo y la izquierda/derecha son las de la pantalla |
+| G7i | Empuja a la izquierda con un arranque suave y frenando de golpe (lo normal con la mano derecha) | Pala **izquierda** (no derecha) |
+| G7j | Desliza el dedo a la izquierda / derecha sobre el teléfono dibujado (con o sin «Activar») | Pala izquierda / derecha y brilla su ícono; un toque o un deslizamiento vertical solo muestra cómo hacerlo; conduciendo pide nivelar primero |
 | G7c | Con el giroscopio activo, toca Luz / Sonido / On-Off | Envían su comando como en modo Pulso y el botón queda encendido o apagado |
 | G7f | En una unidad o con invitado sin algún comando (p. ej. pala bloqueada) | El gesto dice «no está disponible en esta unidad» y no envía nada |
 | G8 | Inclínalo más de ~65° hacia adelante o atrás | DETENER inmediato, sin órdenes intermedias; no conduce hasta volver a la postura neutral |

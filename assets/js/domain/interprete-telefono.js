@@ -23,8 +23,11 @@
  *    aceleración con el signo invertido (diferencias entre Android e iOS), la
  *    gravedad apunta al revés y se voltea todo; la «derecha» es la de la pantalla
  *    (vertical u horizontal).
- *  - La dirección es la del PRIMER pico (el impulso), no la de la frenada. Tras
- *    VENTANA_MS se decide qué fue y se ignora el rebote durante REFRACTARIO_MS.
+ *  - La DIRECCIÓN no se toma del pico más fuerte: al empujar, el arranque suele
+ *    ser suave y la frenada brusca (apunta al lado contrario). Se integra la
+ *    aceleración desde que empezó el movimiento y gana el sentido en que el
+ *    teléfono alcanzó más VELOCIDAD, que es hacia donde se movió de verdad.
+ *    Tras VENTANA_MS se decide qué fue y se ignora el rebote durante REFRACTARIO_MS.
  *  - Tras una pala, el empujón contrario durante REGRESO_MS es regresar el teléfono
  *    a su lugar, no la otra pala.
  */
@@ -37,6 +40,8 @@ export const AJUSTES_TELEFONO = Object.freeze({
   EMPUJON: 6,             // m/s² hacia la izquierda / derecha de la pantalla para «empujar de golpe»
   DOMINIO: 1.25,          // la componente del gesto debe superar a las otras por este factor
   VENTANA_MS: 160,        // tras el primer pico, tiempo para decidir qué gesto fue
+  INICIO: 1,              // m/s²: por debajo de esto el teléfono está quieto (inicio del movimiento)
+  ATRAS_MS: 400,          // hasta cuánto antes del primer pico se busca el inicio del movimiento
   REFRACTARIO_MS: 800,    // tras un gesto se ignora el rebote
   REGRESO_MS: 1500,       // tras una pala, el empujón contrario en este tiempo es regresar el teléfono
   SUAVE_GRAVEDAD: 0.1,    // filtro para estimar la gravedad si el navegador no la separa
@@ -65,6 +70,7 @@ export class InterpreteTelefono {
     this.candidato = null;
     this.refractarioHasta = -Infinity;
     this.ultimaPala = null;      // {signo, t}: para ignorar el regreso del teléfono
+    this.historial = [];         // últimas muestras {t, aV, aL} para calcular la velocidad del gesto
     this.ultimaLectura = null;   // para pruebas y depuración: {aV, aL, aF}
   }
 
@@ -115,6 +121,8 @@ export class InterpreteTelefono {
     const w = rot && Number.isFinite(rot.alpha) && Number.isFinite(rot.beta) && Number.isFinite(rot.gamma)
       ? { x: rot.beta, y: rot.gamma, z: rot.alpha } : null;
     this.ultimaLectura = { aV, aL, aF };
+    this.historial.push({ t, aV, aL });
+    while (this.historial.length && this.historial[0].t < t - this.a.ATRAS_MS - this.a.VENTANA_MS - 200) this.historial.shift();
 
     if ((lin && largo(lin) > this.a.BRUSCO_ACC) || (w && largo(w) > this.a.BRUSCO_ROT)) this.ultimoBrusco = t;
     this._detectar(t, aV, aL, aF);
@@ -128,17 +136,13 @@ export class InterpreteTelefono {
     let c = this.candidato;
     if (!c) {
       if (!golpe && !empujon) return;
-      c = this.candidato = { t0: t, vSigno: 0, vPico: 0, lSigno: 0, lPico: 0 };
+      c = this.candidato = { t0: t, vPico: 0, lPico: 0 };
     }
-    if (golpe && (!c.vSigno || Math.sign(aV) === c.vSigno)) {
-      c.vSigno = c.vSigno || Math.sign(aV);                      // dirección = la del primer pico (el impulso, no la frenada)
-      c.vPico = Math.max(c.vPico, Math.abs(aV));
-    }
-    if (empujon && (!c.lSigno || Math.sign(aL) === c.lSigno)) {
-      c.lSigno = c.lSigno || Math.sign(aL);
-      c.lPico = Math.max(c.lPico, Math.abs(aL));
-    }
+    if (golpe) c.vPico = Math.max(c.vPico, Math.abs(aV));        // qué eje domina (la dirección se decide abajo)
+    if (empujon) c.lPico = Math.max(c.lPico, Math.abs(aL));
     if (t - c.t0 < a.VENTANA_MS) return;
+    c.vSigno = c.vPico ? this._sentido("aV", c.t0) : 0;
+    c.lSigno = c.lPico ? this._sentido("aL", c.t0) : 0;
 
     this.candidato = null;
     this.refractarioHasta = t + a.REFRACTARIO_MS;
@@ -152,5 +156,24 @@ export class InterpreteTelefono {
       this.ultimaPala = { signo: c.lSigno, t };
       this.cb.onGesto({ tipo: "pala", dir: c.lSigno > 0 ? "derecha" : "izquierda" });
     } else this.cb.onGesto({ tipo: "brazo", dir: c.vSigno > 0 ? "arriba" : "abajo" });
+  }
+
+  /**
+   * Sentido real del movimiento en un eje: integra la aceleración desde que el
+   * teléfono empezó a moverse y devuelve el signo de la mayor velocidad alcanzada.
+   */
+  _sentido(eje, t0) {
+    const h = this.historial;
+    let i = h.findIndex((m) => m.t >= t0);
+    if (i < 0) i = h.length - 1;
+    while (i > 0 && h[i - 1].t >= t0 - this.a.ATRAS_MS && Math.abs(h[i - 1][eje]) >= this.a.INICIO) i--;   // inicio del movimiento
+    let v = 0, vMax = 0, vMin = 0;
+    for (let k = i; k < h.length; k++) {
+      const dt = k > i ? Math.min(h[k].t - h[k - 1].t, 50) / 1000 : 0;
+      v += h[k][eje] * dt;
+      vMax = Math.max(vMax, v); vMin = Math.min(vMin, v);
+    }
+    if (vMax === 0 && vMin === 0) return Math.sign(h[i]?.[eje] || 0);
+    return vMax >= -vMin ? 1 : -1;
   }
 }

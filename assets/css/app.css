@@ -458,6 +458,17 @@ body {
   transition: border-color .2s, opacity .2s;
 }
 .tel-nivel.activo { border-color: var(--acento); box-shadow: 0 0 22px #46d3ff33 inset; }
+.tel-nivel { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }   /* deslizar = pala */
+/* Pala: íconos a los lados del teléfono (también indican que se puede deslizar); brillan al moverla */
+.tel-pala {
+  position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 11%; aspect-ratio: 1;
+  border-radius: 50%; border: 1px dashed #3a55ad; color: #7d93d8; opacity: .6; pointer-events: none;
+  transition: background .12s, color .12s, opacity .12s, box-shadow .12s;
+}
+.tel-pala .ico { width: 62%; height: 62%; }
+.tel-pala.pala-izq { left: 21%; } .tel-pala.pala-der { right: 21%; }
+.tel-pala.on { opacity: 1; color: #00121b; background: var(--acento); border: 1px solid #c4f5ff; box-shadow: 0 0 14px #46d3ff99; }
+@container (max-width: 250px) or (max-height: 250px) { .tel-pala { display: none; } }
 .tel-nivel.deshabilitado { opacity: .45; filter: saturate(.4); }
 .tel {
   position: relative; width: 33%; aspect-ratio: 9 / 17; display: grid; place-items: center;
