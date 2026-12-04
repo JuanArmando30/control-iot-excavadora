@@ -75,7 +75,7 @@ const AYUDA = {
   pulso: "Pulso: cada toque envía una orden. Izquierda: conducción · derecha: brazo y pala.",
   joystick: "Joystick: arrastra una perilla (una a la vez); al soltar vuelve al centro y se envía DETENER.",
   voz: "Voz: habla con naturalidad; puedes encadenar órdenes con «y luego». Di «alto» para detener al instante.",
-  giro: "Giroscopio: inclina despacio para conducir; con el teléfono nivelado, levántalo o bájalo de golpe (brazo) o gíralo rápido a un lado (pala). Luz, sonido, encendido y DETENER con sus botones. «Gestos» muestra la guía.",
+  giro: "Giroscopio: inclina despacio para conducir; con el teléfono nivelado, levántalo o bájalo de golpe (brazo) o gíralo rápido como un volante y regrésalo (pala). Luz, sonido, encendido y DETENER con sus botones. «Gestos» muestra la guía.",
   tactil: "Táctil: desliza el dedo (o arrastra con el mouse) en línea recta; cada deslizamiento envía una orden. Brazo, pala y accesorios con botones.",
   ia: "IA: ✊ puño y mueve la mano para conducir, ✌️ victoria para brazo y pala, 👍 🤟 ☝️ sostenidos para luz, sonido y encendido. ✋ mano abierta = DETENER.",
 };
@@ -158,7 +158,7 @@ async function alGestoTelefono(g) {
 const GUIA_GIRO = [
   ["📱", "Conducir", "Inclina el teléfono despacio: lejos de ti avanza, hacia ti retrocede, a los lados gira. Vuelve a la postura neutral para detener."],
   ["↕️", "Brazo", "Con el teléfono nivelado, levántalo de golpe (sube) o bájalo de golpe (baja). Un golpe = una orden."],
-  ["🔄", "Pala", "Con el teléfono nivelado, gíralo rápido a la izquierda o a la derecha, como volteando a ver a un lado, y regrésalo."],
+  ["🔄", "Pala", "Gira el teléfono rápido a la izquierda o a la derecha como un volante (la pantalla sigue viéndote; no lo ladees) y regrésalo. Un giro = una orden."],
   ["🎯", "Centrar", "Toma la postura actual como neutral (por ejemplo, si cambias de posición)."],
   ["🔘", "Luz, sonido, encendido y DETENER", "Con sus botones. Inclinar de más o perder el sensor también detiene el carrito."],
 ];

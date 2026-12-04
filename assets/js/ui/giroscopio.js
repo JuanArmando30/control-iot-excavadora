@@ -13,8 +13,8 @@
  *   foco, girar la pantalla, si el sensor deja de enviar datos o si la
  *   inclinación es exagerada (teléfono soltado o volteado); en ese caso no
  *   vuelve a conducir hasta que el teléfono regrese a la postura neutral.
- * - GESTOS (domain/interprete-telefono.js): golpe vertical = brazo, giro rápido
- *   sobre la vertical = pala. Mientras hay un movimiento brusco la inclinación
+ * - GESTOS (domain/interprete-telefono.js): golpe vertical = brazo, girar rápido
+ *   como volante (rotar la pantalla) = pala. Mientras hay un movimiento brusco la inclinación
  *   no cambia la conducción, y los gestos solo cuentan con el teléfono nivelado
  *   (una orden a la vez). Luz, sonido, encendido y DETENER son botones.
  */
@@ -58,10 +58,10 @@ export class Giroscopio {
     this.cero = null;            // {lado, pitch} de la postura neutral
     this.filtro = null;          // {x, y} suavizado, en grados
     this.trabado = false;        // tras una inclinación excesiva: no conduce hasta volver a neutral
+    this.trasPala = 0;           // tras girar la pala: no conduce hasta regresar el teléfono (0 = no; si no, desde cuándo)
     this.ultimo = 0;
     this.recibio = false;
     this.vigia = null;
-    this.arriba = null;          // vector «hacia arriba» en ejes del teléfono (de la última orientación)
     this.recibioMov = false;
     this.avisoSinMov = false;
     this.desde = 0;
@@ -113,6 +113,7 @@ export class Giroscopio {
     this.cero = null;
     this.filtro = null;
     this.trabado = false;
+    this.trasPala = 0;
     this.recibio = false;
     this.recibioMov = false;
     this.avisoSinMov = false;
@@ -125,7 +126,7 @@ export class Giroscopio {
     this.vigia = setInterval(() => this._vigilar(), 250);
     this.base.classList.add("activo");
     this.cb.onCambio(true);
-    this.cb.onEstado("Sostén el teléfono cómodo: inclínalo para conducir; golpe o giro rápido para brazo y pala.");
+    this.cb.onEstado("Sostén el teléfono cómodo: inclínalo para conducir; golpe (brazo) o giro como volante (pala).");
     return true;
   }
 
@@ -148,6 +149,7 @@ export class Giroscopio {
     this.cero = null;
     this.filtro = null;
     this.trabado = false;
+    this.trasPala = 0;
     this._cambiar(null);
     if (this.activo) this.cb.onEstado("Centrado: esta postura es la neutral.");
   }
@@ -176,7 +178,6 @@ export class Giroscopio {
     // Vector "arriba" en coordenadas del dispositivo (x derecha, y hacia el borde superior, z fuera de la pantalla).
     const b = rad(e.beta), g = rad(e.gamma);
     const ux = -Math.sin(g) * Math.cos(b), uy = Math.sin(b), uz = Math.cos(g) * Math.cos(b);
-    this.arriba = { x: ux, y: uy, z: uz };
     // ... y en coordenadas de la PANTALLA, según cómo esté girada.
     const a = rad(anguloPantalla());
     const sx = ux * Math.cos(a) - uy * Math.sin(a);
@@ -215,7 +216,6 @@ export class Giroscopio {
       acc: a && { x: a.x, y: a.y, z: a.z },
       accG: ag && { x: ag.x, y: ag.y, z: ag.z },
       rot: e.rotationRate && { alpha: e.rotationRate.alpha, beta: e.rotationRate.beta, gamma: e.rotationRate.gamma },
-      arriba: this.arriba,
     });
   }
 
@@ -223,6 +223,7 @@ export class Giroscopio {
   _gesto(g) {
     if (!this.activo || !this.habilitado || this.trabado) return;
     if (this.dir) { this.cb.onEstado("Para mover brazo o pala, primero nivela el teléfono (deja de conducir).", "aviso"); return; }
+    if (g.tipo === "pala") this.trasPala = performance.now();   // el teléfono quedó girado: conducir espera su regreso
     this.cb.onGesto?.(g);
   }
 
@@ -235,6 +236,16 @@ export class Giroscopio {
       if (mag > SALIR) return;                          // espera a que el teléfono vuelva a neutral
       this.trabado = false;
       this.cb.onEstado("De vuelta en neutral: inclina para conducir.");
+    }
+    if (this.trasPala) {
+      if (mag > ENTRAR) {                               // sigue girado tras la pala: no convierte eso en vuelta
+        if (performance.now() - this.trasPala > 1500) {
+          this.trasPala = performance.now();
+          this.cb.onEstado("Regresa el teléfono a su posición para seguir conduciendo.", "aviso");
+        }
+        return;
+      }
+      this.trasPala = 0;
     }
     if (!this.habilitado) return;
     this._cambiar(this._direccion(x, y, mag));
