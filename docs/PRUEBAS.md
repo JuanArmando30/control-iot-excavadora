@@ -50,19 +50,18 @@ En Monitoreo (Eventos WSS) cada caso debe mostrar **un solo** DETENER, salvo D2b
 
 | # | Pasos | Resultado esperado |
 |---|---|---|
-| G0 | Cambia entre Pulso, Joystick, Voz y Giro | Giro tiene paneles propios (indicador de teléfono + guía de gestos) y **ningún botón** de brazo, pala, luz, sonido ni encendido; solo quedan Activar/Centrar, Demo y DETENER |
+| G0 | Cambia entre Pulso, Joystick, Voz y Giro | Giro tiene su propio panel (indicador de teléfono con Activar · Centrar · Gestos) y **ningún botón** de brazo ni pala; Luz · Sonido · On/Off, Demo y DETENER al centro |
+| G0b | Toca «Gestos» (con el giroscopio activo) | Se abre la guía (conducir, brazo, pala, centrar; luz, sonido, encendido y DETENER con botones) y el giroscopio queda en pausa |
 | G1 | Toca «Activar» (en iPhone acepta el permiso de movimiento y orientación) y sostén el teléfono cómodo | El teléfono dibujado queda recto y la burbuja al centro: esa postura es la neutral. No se envía nada |
 | G2 | Aleja el borde superior ~15–20° | AVANZAR (origen `WEB_GIROSCOPIO`), flecha superior iluminada; mientras sigas inclinado, un reenvío cada 2.4 s |
 | G3 | Acerca el borde superior / inclina a la derecha / a la izquierda | RETROCEDER / GIRAR_DERECHA / GIRAR_IZQUIERDA (un solo `POST` por cambio) |
 | G4 | Vuelve a la postura neutral (o inclina menos de ~7°) | DETENER |
 | G5 | Repite G2–G4 con el teléfono en horizontal | Mismo comportamiento: los ejes siguen a la pantalla, no al teléfono |
 | G6 | Inclinado (conduciendo): levanta el teléfono de golpe | No mueve el brazo (una orden a la vez): «primero nivela el teléfono»; la conducción no cambia por el golpe |
-| G7 | Nivelado: levanta el teléfono de golpe (~10 cm, rápido) / bájalo de golpe | SUBIR / BAJAR brazo, **una** orden por golpe (la frenada no cuenta como el gesto contrario); vibra y brilla la fila «Brazo» |
+| G7 | Nivelado: levanta el teléfono de golpe (~10 cm, rápido) / bájalo de golpe | SUBIR / BAJAR brazo, **una** orden por golpe (la frenada no cuenta como el gesto contrario); vibra y el texto bajo los botones dice «Subir brazo ✓» |
 | G7b | Nivelado: gira el teléfono rápido a la izquierda / derecha (como voltear a ver a un lado) y regresa | Pala izquierda / derecha, una orden por giro; no conduce a los lados |
-| G7c | Ládealo a la izquierda (casi de canto) y sostén 1 s / a la derecha 1 s | Barra de progreso en la fila; al completarse LUZ / SONIDO (una vez; para repetir vuelve a neutral). El chip queda ámbar si quedó encendido |
-| G7d | Ponlo boca abajo 1.5 s y regrésalo boca arriba | Vibra al completar «boca abajo» y la fila pide regresarlo; al regresarlo, ENCENDER/APAGAR. Si no lo regresas en 4 s, no envía nada |
-| G7e | Deja el teléfono boca abajo sobre la mesa varios segundos | DETENER por inclinación excesiva; **no** enciende ni apaga |
-| G7f | En una unidad o con invitado sin algún comando (p. ej. pala bloqueada) | Su chip aparece atenuado y el gesto dice «no está disponible en esta unidad» |
+| G7c | Con el giroscopio activo, toca Luz / Sonido / On-Off | Envían su comando como en modo Pulso y el botón queda encendido o apagado |
+| G7f | En una unidad o con invitado sin algún comando (p. ej. pala bloqueada) | El gesto dice «no está disponible en esta unidad» y no envía nada |
 | G8 | Inclínalo más de ~65° hacia adelante o atrás | DETENER inmediato, sin órdenes intermedias; no conduce hasta volver a la postura neutral |
 | G9 | Inclinado, toca DETENER | DETENER y el giroscopio queda en pausa (hay que tocar «Activar» de nuevo) |
 | G10 | Inclinado, cambia de pestaña / bloquea la pantalla / gira la pantalla | DETENER; al girar la pantalla se toma una nueva postura neutral |
@@ -134,7 +133,7 @@ En Monitoreo (Eventos WSS) cada caso debe mostrar **un solo** DETENER, salvo D2b
 | MC5 | En el panel toca «Crear o editar» | Abre Administración directamente en la pestaña DEMO |
 | MC6 | Di (o escribe) «inicia la demo» en modo Voz | Inicia la última DEMO elegida (o la primera activa) |
 | MC7 | Sin clave o sin WSS | Botón deshabilitado |
-| MC9 | Inicia una DEMO y recorre los 6 modos mientras corre | El mando queda atenuado y **solo brilla lo que hace cada paso**, durante lo que dura: Pulso = el botón de la cruceta (o de brazo/pala, o el accesorio); Joystick = la perilla se desplaza hacia la dirección; Giro = el teléfono dibujado se inclina y se ilumina la etiqueta (brazo, pala y accesorios: su fila y chip en la guía de gestos); Voz = tarjeta «Paso n de N · acción»; IA = fila del gesto y su dirección en la guía, y la flecha sobre la cámara al conducir; Táctil = se dibuja solo un trazo violeta hacia la dirección y brilla su flecha. DETENER de la DEMO hace destellar el botón DETENER. La banda superior muestra «DEMO «…» · paso n/N · acción» con barra de avance. Al terminar todo vuelve a la normalidad |
+| MC9 | Inicia una DEMO y recorre los 6 modos mientras corre | El mando queda atenuado y **solo brilla lo que hace cada paso**, durante lo que dura: Pulso = el botón de la cruceta (o de brazo/pala, o el accesorio); Joystick = la perilla se desplaza hacia la dirección; Giro = el teléfono dibujado se inclina y se ilumina la etiqueta (brazo y pala: la banda superior dice la acción; accesorios: su botón); Voz = tarjeta «Paso n de N · acción»; IA = fila del gesto y su dirección en la guía, y la flecha sobre la cámara al conducir; Táctil = se dibuja solo un trazo violeta hacia la dirección y brilla su flecha. DETENER de la DEMO hace destellar el botón DETENER. La banda superior muestra «DEMO «…» · paso n/N · acción» con barra de avance. Al terminar todo vuelve a la normalidad |
 | MC8 | Teléfono horizontal estrecho (p. ej. 640×360) | Si Luz · Sonido · On/Off · Demo no caben en una fila, Demo pasa abajo **centrada** |
 
 **Vista desde Monitoreo (las DEMO se inician en Control):**
@@ -179,7 +178,7 @@ En Monitoreo (Eventos WSS) cada caso debe mostrar **un solo** DETENER, salvo D2b
 | R2 | Teléfono horizontal | Como un control real: conducción a la izquierda, centro con modos, Luz · Sonido · On/Off y DETENER, brazo y pala a la derecha; indicadores dentro del menú; sin scroll |
 | R3 | Tableta y escritorio | Misma distribución mando · centro · mando; indicadores en una fila |
 | R4 | Teclado solo | Foco visible en todo; modos con Tab + Enter; flechas/WASD conducen, IJKL mueven brazo y pala |
-| R5 | Modo Giro en vertical y horizontal | Vertical: indicador arriba a todo el ancho y guía de gestos en dos columnas debajo. Horizontal: indicador a la izquierda, guía a la derecha, Demo y DETENER al centro. Sin botones de accesorios; sin scroll |
+| R5 | Modo Giro en vertical y horizontal | Vertical: indicador grande a todo el ancho y debajo Luz · Sonido · On/Off, Demo y DETENER. Horizontal: indicador a la izquierda y el centro a la derecha. Sin panel de brazo y pala; sin scroll |
 | R7 | Administración en teléfono vertical (360–412 px), horizontal y escritorio | Sin scroll de página: menú con indicadores WSS · AWS · RDS, pestañas Vehículos · Comandos · DEMO · Configuración visibles y pie abajo; las tablas se desplazan por dentro con el encabezado fijo. En DEMO, lista y pasos lado a lado desde 900 px |
 | R6 | Pantalla de carga | Al entrar o recargar: animación completa ~3.5 s. Al navegar entre Control, Monitoreo y Administración: versión corta ~1.8 s con «Abriendo <sección>». Siempre desaparece sola. Con «reducir movimiento» activado en el sistema no se muestra |
 
