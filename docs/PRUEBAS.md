@@ -59,8 +59,9 @@ En Monitoreo (Eventos WSS) cada caso debe mostrar **un solo** DETENER, salvo D2b
 | G5 | Repite G2–G4 con el teléfono en horizontal | Mismo comportamiento: los ejes siguen a la pantalla, no al teléfono |
 | G6 | Inclinado (conduciendo): levanta el teléfono de golpe | No mueve el brazo (una orden a la vez): «primero nivela el teléfono»; la conducción no cambia por el golpe |
 | G7 | Nivelado: levanta el teléfono de golpe (~10 cm, rápido) / bájalo de golpe | SUBIR / BAJAR brazo, **una** orden por golpe (la frenada no cuenta como el gesto contrario); vibra y el texto bajo los botones dice «Subir brazo ✓» |
-| G7b | Nivelado: gira el teléfono rápido a la izquierda / derecha como un volante (rotar la pantalla, sin ladearlo) y regrésalo | Pala izquierda / derecha, **una** orden por giro (el regreso no manda la pala contraria); no conduce a los lados |
-| G7g | Ladea el teléfono rápido a un lado (como para girar) o cabecéalo rápido | No mueve la pala |
+| G7b | Nivelado: empuja el teléfono de golpe a la izquierda / derecha (sin girarlo, ~10 cm) y regrésalo con calma | Pala izquierda / derecha, **una** orden por empujón (regresarlo no manda la pala contraria); no conduce a los lados |
+| G7g | Empújalo de golpe hacia adelante / atrás, o ladéalo despacio | No mueve la pala (adelante/atrás no es gesto; ladear despacio conduce) |
+| G7h | Repite G7 y G7b con el teléfono en horizontal | Arriba/abajo y la izquierda/derecha son las de la pantalla |
 | G7c | Con el giroscopio activo, toca Luz / Sonido / On-Off | Envían su comando como en modo Pulso y el botón queda encendido o apagado |
 | G7f | En una unidad o con invitado sin algún comando (p. ej. pala bloqueada) | El gesto dice «no está disponible en esta unidad» y no envía nada |
 | G8 | Inclínalo más de ~65° hacia adelante o atrás | DETENER inmediato, sin órdenes intermedias; no conduce hasta volver a la postura neutral |

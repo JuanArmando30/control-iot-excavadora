@@ -13,8 +13,8 @@
  *   foco, girar la pantalla, si el sensor deja de enviar datos o si la
  *   inclinación es exagerada (teléfono soltado o volteado); en ese caso no
  *   vuelve a conducir hasta que el teléfono regrese a la postura neutral.
- * - GESTOS (domain/interprete-telefono.js): golpe vertical = brazo, girar rápido
- *   como volante (rotar la pantalla) = pala. Mientras hay un movimiento brusco la inclinación
+ * - GESTOS (domain/interprete-telefono.js): mover el teléfono de golpe arriba /
+ *   abajo = brazo, a la izquierda / derecha = pala. Mientras hay un movimiento brusco la inclinación
  *   no cambia la conducción, y los gestos solo cuentan con el teléfono nivelado
  *   (una orden a la vez). Luz, sonido, encendido y DETENER son botones.
  */
@@ -58,7 +58,9 @@ export class Giroscopio {
     this.cero = null;            // {lado, pitch} de la postura neutral
     this.filtro = null;          // {x, y} suavizado, en grados
     this.trabado = false;        // tras una inclinación excesiva: no conduce hasta volver a neutral
-    this.trasPala = 0;           // tras girar la pala: no conduce hasta regresar el teléfono (0 = no; si no, desde cuándo)
+    this.trasPala = 0;           // tras la pala: no conduce hasta que el teléfono vuelva a neutral (0 = no; si no, desde cuándo)
+    this.arriba = null;          // vector «hacia arriba» del mundo en ejes del teléfono (de la última orientación)
+    this.derecha = { x: 1, y: 0, z: 0 };   // eje «derecha» de la pantalla en ejes del teléfono
     this.ultimo = 0;
     this.recibio = false;
     this.vigia = null;
@@ -126,7 +128,7 @@ export class Giroscopio {
     this.vigia = setInterval(() => this._vigilar(), 250);
     this.base.classList.add("activo");
     this.cb.onCambio(true);
-    this.cb.onEstado("Sostén el teléfono cómodo: inclínalo para conducir; golpe (brazo) o giro como volante (pala).");
+    this.cb.onEstado("Sostén el teléfono cómodo: inclínalo para conducir; muévelo de golpe arriba/abajo (brazo) o a los lados (pala).");
     return true;
   }
 
@@ -180,6 +182,8 @@ export class Giroscopio {
     const ux = -Math.sin(g) * Math.cos(b), uy = Math.sin(b), uz = Math.cos(g) * Math.cos(b);
     // ... y en coordenadas de la PANTALLA, según cómo esté girada.
     const a = rad(anguloPantalla());
+    this.arriba = { x: ux, y: uy, z: uz };
+    this.derecha = { x: Math.cos(a), y: -Math.sin(a), z: 0 };
     const sx = ux * Math.cos(a) - uy * Math.sin(a);
     const sy = ux * Math.sin(a) + uy * Math.cos(a);
     const lado = grados(Math.asin(Math.max(-1, Math.min(1, -sx))));     // + = borde derecho abajo
@@ -216,6 +220,8 @@ export class Giroscopio {
       acc: a && { x: a.x, y: a.y, z: a.z },
       accG: ag && { x: ag.x, y: ag.y, z: ag.z },
       rot: e.rotationRate && { alpha: e.rotationRate.alpha, beta: e.rotationRate.beta, gamma: e.rotationRate.gamma },
+      arriba: this.arriba,
+      derecha: this.derecha,
     });
   }
 
@@ -223,7 +229,7 @@ export class Giroscopio {
   _gesto(g) {
     if (!this.activo || !this.habilitado || this.trabado) return;
     if (this.dir) { this.cb.onEstado("Para mover brazo o pala, primero nivela el teléfono (deja de conducir).", "aviso"); return; }
-    if (g.tipo === "pala") this.trasPala = performance.now();   // el teléfono quedó girado: conducir espera su regreso
+    if (g.tipo === "pala") this.trasPala = performance.now();   // si el empujón lo dejó inclinado, conducir espera su regreso
     this.cb.onGesto?.(g);
   }
 

@@ -3,49 +3,49 @@
  * ni de los eventos del navegador: recibe muestras de los sensores y avisa por
  * callbacks, así se puede probar con datos simulados.
  *
- * Conducir sigue siendo INCLINAR DESPACIO (lo resuelve ui/giroscopio.js). Aquí:
+ * Conducir sigue siendo INCLINAR DESPACIO (lo resuelve ui/giroscopio.js). Aquí,
+ * un control de 4 direcciones moviendo el teléfono DE GOLPE (sin girarlo):
  *
- *   Movimientos rápidos (sensor de movimiento: acelerómetro + giroscopio)
- *     · Levantar el teléfono de golpe ↑ / bajarlo de golpe ↓  → subir / bajar brazo
- *     · Girarlo rápido a la izquierda / derecha como un volante
- *       (rotar la pantalla, sin ladearlo) y regresarlo         → pala izquierda / derecha
+ *     · Levantarlo ↑ / bajarlo ↓ de golpe                  → subir / bajar brazo
+ *     · Empujarlo de golpe a la izquierda ← / derecha →    → pala izquierda / derecha
  *   Luz, sonido, encendido y DETENER van con botones.
  *
+ * Solo usa el ACELERÓMETRO (todos los teléfonos lo tienen; el giroscopio de
+ * rotación falta en muchos).
+ *
  * Cómo se distinguen de la conducción y entre sí:
- *  - Inclinar para conducir es lento; un golpe o un giro rápido es brusco. Mientras
- *    hay movimiento brusco (y CALMA_MS después) la inclinación no cambia la
- *    conducción: `quieto()` lo indica.
- *  - Un golpe es aceleración en el eje VERTICAL del mundo (proyectada sobre la
- *    gravedad). Un giro es rotación alrededor del eje que SALE DE LA PANTALLA
- *    (rotationRate.alpha), el mismo sin importar cómo se sostenga el teléfono, y
- *    debe dominar sobre la rotación de los otros ejes: ladear rápido (eje largo)
- *    o cabecear (eje corto) no cuenta como pala.
- *  - Se lleva la cuenta de cuántos grados quedó girado el teléfono tras una pala
- *    (integrando el giroscopio): mientras siga girado, el giro contrario es la
- *    muñeca regresando a su lugar, no la otra pala (aunque tarde en regresarlo).
- *  - El signo del golpe se mide como (aceleración · gravedad): da lo mismo si el
- *    navegador reporta los ejes invertidos (hay diferencias entre Android e iOS).
- *  - Tras el primer pico se espera VENTANA_MS para ver qué domina (golpe o giro) y
- *    luego se ignora el rebote (la frenada del golpe) durante REFRACTARIO_MS.
+ *  - Inclinar para conducir es lento; un golpe es brusco. Mientras hay movimiento
+ *    brusco (y CALMA_MS después) la inclinación no cambia la conducción: `quieto()`.
+ *  - La aceleración lineal se separa en: VERTICAL (sobre la gravedad) → brazo;
+ *    LATERAL (horizontal, hacia la derecha de la PANTALLA) → pala; el resto
+ *    (hacia adelante / atrás) no se usa. Gana la componente que domine por DOMINIO.
+ *  - Los ejes se corrigen con la orientación: si el navegador reporta la
+ *    aceleración con el signo invertido (diferencias entre Android e iOS), la
+ *    gravedad apunta al revés y se voltea todo; la «derecha» es la de la pantalla
+ *    (vertical u horizontal).
+ *  - La dirección es la del PRIMER pico (el impulso), no la de la frenada. Tras
+ *    VENTANA_MS se decide qué fue y se ignora el rebote durante REFRACTARIO_MS.
+ *  - Tras una pala, el empujón contrario durante REGRESO_MS es regresar el teléfono
+ *    a su lugar, no la otra pala.
  */
 
 export const AJUSTES_TELEFONO = Object.freeze({
   BRUSCO_ACC: 3,          // m/s² de aceleración lineal = movimiento brusco
-  BRUSCO_ROT: 90,         // °/s de rotación = movimiento brusco
+  BRUSCO_ROT: 90,         // °/s de rotación = movimiento brusco (si el teléfono tiene giroscopio)
   CALMA_MS: 350,          // sin movimiento brusco este tiempo → la inclinación vuelve a conducir
   GOLPE: 6.5,             // m/s² en vertical para «levantar / bajar de golpe»
-  DOMINIO: 1.25,          // la componente vertical debe superar a la horizontal por este factor
-  GIRO: 120,              // °/s alrededor del eje de la pantalla para «girar rápido» (como volante)
-  DOMINIO_GIRO: 1,        // ese giro debe superar a la rotación de los otros dos ejes por este factor
-  GIRADO: 12,             // grados: tras una pala, si sigue girado más que esto, el giro contrario es el regreso
-  REGRESO_MS: 8000,       // … pero solo durante este tiempo (luego un giro contrario vuelve a contar)
+  EMPUJON: 6,             // m/s² hacia la izquierda / derecha de la pantalla para «empujar de golpe»
+  DOMINIO: 1.25,          // la componente del gesto debe superar a las otras por este factor
   VENTANA_MS: 160,        // tras el primer pico, tiempo para decidir qué gesto fue
   REFRACTARIO_MS: 800,    // tras un gesto se ignora el rebote
+  REGRESO_MS: 1500,       // tras una pala, el empujón contrario en este tiempo es regresar el teléfono
   SUAVE_GRAVEDAD: 0.1,    // filtro para estimar la gravedad si el navegador no la separa
 });
 
 const punto = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const largo = (a) => Math.sqrt(punto(a, a));
+const escala = (a, k) => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const resta = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const vec = (v) => (v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z) ? { x: v.x, y: v.y, z: v.z } : null);
 
 export class InterpreteTelefono {
@@ -64,10 +64,8 @@ export class InterpreteTelefono {
     this.ultimoBrusco = -Infinity;
     this.candidato = null;
     this.refractarioHasta = -Infinity;
-    this.ultimaPala = null;      // {signo, t, az0}: para ignorar el regreso de la muñeca
-    this.anguloZ = 0;            // grados girados alrededor del eje de la pantalla (integrado)
-    this.tPrevio = null;
-    this.ultimaLectura = null;   // para pruebas y depuración: {aV, aH, giro}
+    this.ultimaPala = null;      // {signo, t}: para ignorar el regreso del teléfono
+    this.ultimaLectura = null;   // para pruebas y depuración: {aV, aL, aF}
   }
 
   /** ¿Sin movimientos bruscos recientes? (la inclinación puede conducir) */
@@ -78,65 +76,67 @@ export class InterpreteTelefono {
   /**
    * Una muestra del sensor de movimiento (evento devicemotion).
    * @param {number} t ms
-   * @param {{acc?:{x,y,z}, accG?:{x,y,z}, rot?:{alpha,beta,gamma}}} m
-   *   acc: aceleración SIN gravedad · accG: CON gravedad (m/s²) · rot: °/s
-   *   (alpha = alrededor del eje de la pantalla, beta = eje corto, gamma = eje largo)
+   * @param {{acc?:{x,y,z}, accG?:{x,y,z}, rot?:{alpha,beta,gamma}, arriba?:{x,y,z}, derecha?:{x,y,z}}} m
+   *   acc: aceleración SIN gravedad · accG: CON gravedad (m/s²) · rot: °/s ·
+   *   arriba: vector «hacia arriba» del mundo en ejes del teléfono (de la orientación) ·
+   *   derecha: eje «derecha» de la PANTALLA en ejes del teléfono (cambia si la pantalla está girada)
    */
-  movimiento(t, { acc, accG, rot } = {}) {
+  movimiento(t, { acc, accG, rot, arriba, derecha = { x: 1, y: 0, z: 0 } } = {}) {
     let lin = vec(acc);
     const conG = vec(accG);
     let g = null;
     if (lin && conG) {
-      g = { x: conG.x - lin.x, y: conG.y - lin.y, z: conG.z - lin.z };
+      g = resta(conG, lin);
     } else if (conG) {
       const k = this.a.SUAVE_GRAVEDAD;
-      this.gravedad = this.gravedad
-        ? { x: this.gravedad.x + k * (conG.x - this.gravedad.x), y: this.gravedad.y + k * (conG.y - this.gravedad.y), z: this.gravedad.z + k * (conG.z - this.gravedad.z) }
-        : conG;
+      this.gravedad = this.gravedad ? { x: this.gravedad.x + k * (conG.x - this.gravedad.x), y: this.gravedad.y + k * (conG.y - this.gravedad.y), z: this.gravedad.z + k * (conG.z - this.gravedad.z) } : conG;
       g = this.gravedad;
-      lin = { x: conG.x - g.x, y: conG.y - g.y, z: conG.z - g.z };
+      lin = resta(conG, g);
     }
 
-    let aV = 0, aH = 0;
+    let aV = 0, aL = 0, aF = 0;
     if (lin && g && largo(g) > 4) {
-      const gl = largo(g);
-      aV = punto(lin, g) / gl;                                    // + = hacia arriba (sin importar el signo de los ejes)
-      aH = Math.sqrt(Math.max(0, punto(lin, lin) - aV * aV));
+      // Normaliza el signo de los ejes: la «gravedad» del sensor debe apuntar hacia arriba (como la orientación).
+      const u = vec(arriba);
+      if (u && punto(g, u) < 0) { g = escala(g, -1); lin = escala(lin, -1); }
+      const gu = escala(g, 1 / largo(g));
+      aV = punto(lin, gu);                                          // + = hacia arriba
+      const h = resta(lin, escala(gu, aV));                         // parte horizontal
+      const d = vec(derecha) || { x: 1, y: 0, z: 0 };
+      const dh = resta(d, escala(gu, punto(d, gu)));                // «derecha» de la pantalla, en horizontal
+      const ld = largo(dh);
+      if (ld > 0.35) {                                              // si no, la pantalla apunta casi hacia arriba/abajo
+        aL = punto(h, escala(dh, 1 / ld));                          // + = hacia la derecha
+        aF = Math.sqrt(Math.max(0, punto(h, h) - aL * aL));         // adelante / atrás (no se usa)
+      } else {
+        aF = largo(h);
+      }
     }
-    let giro = 0, rotTotal = 0;
     const w = rot && Number.isFinite(rot.alpha) && Number.isFinite(rot.beta) && Number.isFinite(rot.gamma)
-      ? { x: rot.beta, y: rot.gamma, z: rot.alpha } : null;      // °/s alrededor de x, y, z del teléfono
-    if (w) {
-      rotTotal = largo(w);
-      const dt = this.tPrevio == null ? 0 : Math.min(Math.max(t - this.tPrevio, 0), 100);
-      this.anguloZ += w.z * dt / 1000;
-      // + = antihorario visto de frente a la pantalla = la parte de arriba va a la izquierda
-      if (Math.abs(w.z) >= this.a.DOMINIO_GIRO * Math.hypot(w.x, w.y)) giro = w.z;
-    }
-    this.tPrevio = t;
-    this.ultimaLectura = { aV, aH, giro };
+      ? { x: rot.beta, y: rot.gamma, z: rot.alpha } : null;
+    this.ultimaLectura = { aV, aL, aF };
 
-    if ((lin && largo(lin) > this.a.BRUSCO_ACC) || rotTotal > this.a.BRUSCO_ROT) this.ultimoBrusco = t;
-    this._detectar(t, aV, aH, giro);
+    if ((lin && largo(lin) > this.a.BRUSCO_ACC) || (w && largo(w) > this.a.BRUSCO_ROT)) this.ultimoBrusco = t;
+    this._detectar(t, aV, aL, aF);
   }
 
-  _detectar(t, aV, aH, giro) {
+  _detectar(t, aV, aL, aF) {
     const a = this.a;
     if (t < this.refractarioHasta) return;
-    const golpe = Math.abs(aV) >= a.GOLPE && Math.abs(aV) >= a.DOMINIO * aH;
-    const vuelta = Math.abs(giro) >= a.GIRO;
+    const golpe = Math.abs(aV) >= a.GOLPE && Math.abs(aV) >= a.DOMINIO * Math.hypot(aL, aF);
+    const empujon = Math.abs(aL) >= a.EMPUJON && Math.abs(aL) >= a.DOMINIO * Math.hypot(aV, aF);
     let c = this.candidato;
     if (!c) {
-      if (!golpe && !vuelta) return;
-      c = this.candidato = { t0: t, az0: this.anguloZ, vSigno: 0, vPico: 0, gSigno: 0, gPico: 0 };
+      if (!golpe && !empujon) return;
+      c = this.candidato = { t0: t, vSigno: 0, vPico: 0, lSigno: 0, lPico: 0 };
     }
     if (golpe && (!c.vSigno || Math.sign(aV) === c.vSigno)) {
       c.vSigno = c.vSigno || Math.sign(aV);                      // dirección = la del primer pico (el impulso, no la frenada)
       c.vPico = Math.max(c.vPico, Math.abs(aV));
     }
-    if (vuelta && (!c.gSigno || Math.sign(giro) === c.gSigno)) {
-      c.gSigno = c.gSigno || Math.sign(giro);
-      c.gPico = Math.max(c.gPico, Math.abs(giro));
+    if (empujon && (!c.lSigno || Math.sign(aL) === c.lSigno)) {
+      c.lSigno = c.lSigno || Math.sign(aL);
+      c.lPico = Math.max(c.lPico, Math.abs(aL));
     }
     if (t - c.t0 < a.VENTANA_MS) return;
 
@@ -144,14 +144,13 @@ export class InterpreteTelefono {
     this.refractarioHasta = t + a.REFRACTARIO_MS;
     this.ultimoBrusco = t;
     const puntosGolpe = c.vSigno ? c.vPico / a.GOLPE : 0;
-    let puntosGiro = c.gSigno ? c.gPico / a.GIRO : 0;
+    let puntosEmpujon = c.lSigno ? c.lPico / a.EMPUJON : 0;
     const p = this.ultimaPala;
-    const sigueGirado = p && (c.az0 - p.az0) * p.signo > a.GIRADO && t - p.t < a.REGRESO_MS;
-    if (puntosGiro && sigueGirado && c.gSigno === -p.signo) puntosGiro = 0;   // la muñeca regresando
-    if (!puntosGolpe && !puntosGiro) return;
-    if (puntosGiro >= puntosGolpe) {
-      this.ultimaPala = { signo: c.gSigno, t, az0: c.az0 };
-      this.cb.onGesto({ tipo: "pala", dir: c.gSigno > 0 ? "izquierda" : "derecha" });
+    if (puntosEmpujon && p && c.lSigno === -p.signo && t - p.t < a.REGRESO_MS) puntosEmpujon = 0;   // regresar el teléfono
+    if (!puntosGolpe && !puntosEmpujon) return;
+    if (puntosEmpujon >= puntosGolpe) {
+      this.ultimaPala = { signo: c.lSigno, t };
+      this.cb.onGesto({ tipo: "pala", dir: c.lSigno > 0 ? "derecha" : "izquierda" });
     } else this.cb.onGesto({ tipo: "brazo", dir: c.vSigno > 0 ? "arriba" : "abajo" });
   }
 }
