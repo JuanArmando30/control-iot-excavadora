@@ -13,7 +13,13 @@
  *   foco, girar la pantalla, si el sensor deja de enviar datos o si la
  *   inclinación es exagerada (teléfono soltado o volteado); en ese caso no
  *   vuelve a conducir hasta que el teléfono regrese a la postura neutral.
+ * - GESTOS (domain/interprete-telefono.js): golpe vertical = brazo, giro rápido
+ *   sobre la vertical = pala, ladear a un lado y sostener = luz / sonido, boca
+ *   abajo y regresar = encender/apagar. Mientras hay un movimiento brusco la
+ *   inclinación no cambia la conducción, y los gestos solo cuentan con el
+ *   teléfono nivelado (una orden a la vez).
  */
+import { InterpreteTelefono } from "../domain/interprete-telefono.js";
 
 const ANGULO = { derecha: 0, abajo: 90, izquierda: 180, arriba: -90 };   // eje Y hacia abajo = atrás
 const ENTRAR = 12;          // grados de inclinación para empezar a mover
@@ -23,6 +29,7 @@ const EXCESIVO = 65;        // más que esto = teléfono soltado o volteado → 
 const HISTERESIS = 8;       // grados extra para conservar la dirección en la diagonal
 const SUAVIZADO = 0.35;     // filtro paso bajo (0 = nada, 1 = sin filtro)
 const SIN_DATOS_MS = 700;
+const SIN_MOVIMIENTO_MS = 2500;   // sin datos de devicemotion: los gestos rápidos no están disponibles
 
 const rad = (g) => g * Math.PI / 180;
 const grados = (r) => r * 180 / Math.PI;
@@ -40,7 +47,9 @@ export class Giroscopio {
   /**
    * @param {HTMLElement} base indicador; recibe --gx/--gy (grados, ±MAXIMO) y CSS dibuja el teléfono inclinado
    * @param {{onDireccion:(dir:string|null)=>void, onEstado:(txt:string, tipo?:string)=>void,
-   *          onCambio:(activo:boolean)=>void}} cb
+   *          onCambio:(activo:boolean)=>void,
+   *          onGesto?:(g:{tipo:"brazo"|"pala"|"accesorio", dir?:string, cual?:string})=>void,
+   *          onProgreso?:(p:{cual:string, p:number, regresar?:boolean}|null)=>void}} cb
    */
   constructor(base, cb) {
     Object.assign(this, { base, cb });
@@ -54,7 +63,16 @@ export class Giroscopio {
     this.ultimo = 0;
     this.recibio = false;
     this.vigia = null;
+    this.arriba = null;          // vector «hacia arriba» en ejes del teléfono (de la última orientación)
+    this.recibioMov = false;
+    this.avisoSinMov = false;
+    this.desde = 0;
     this._evento = (e) => this._leer(e);
+    this._movimiento = (e) => this._leerMovimiento(e);
+    this.interprete = new InterpreteTelefono({
+      onGesto: (g) => this._gesto(g),
+      onProgreso: (p) => this.cb.onProgreso?.(p),
+    });
 
     const pausarPor = (motivo) => { if (this.activo) this.pausar(motivo); };
     document.addEventListener("visibilitychange", () => { if (document.hidden) pausarPor("Pausado: la página quedó en segundo plano."); });
@@ -82,10 +100,13 @@ export class Giroscopio {
   async activar() {
     if (!giroscopioPosible()) { this.cb.onEstado("Este navegador no ofrece el sensor de orientación.", "error"); return false; }
     if (!window.isSecureContext) { this.cb.onEstado("El giroscopio solo funciona en páginas HTTPS.", "error"); return false; }
-    const pedir = window.DeviceOrientationEvent?.requestPermission;
-    if (typeof pedir === "function") {
+    // iOS pide permiso (dentro del toque) para orientación y para movimiento.
+    const permisos = [window.DeviceOrientationEvent, window.DeviceMotionEvent]
+      .filter((C) => typeof C?.requestPermission === "function")
+      .map((C) => C.requestPermission());
+    if (permisos.length) {
       try {
-        if (await pedir.call(DeviceOrientationEvent) !== "granted") {
+        if ((await Promise.all(permisos)).some((r) => r !== "granted")) {
           this.cb.onEstado("Permiso de movimiento denegado. Actívalo en Ajustes del navegador.", "error");
           return false;
         }
@@ -98,14 +119,18 @@ export class Giroscopio {
     this.filtro = null;
     this.trabado = false;
     this.recibio = false;
-    this.ultimo = performance.now();
+    this.recibioMov = false;
+    this.avisoSinMov = false;
+    this.interprete.reiniciar();
+    this.ultimo = this.desde = performance.now();
     this.activo = true;
     window.addEventListener("deviceorientation", this._evento);
+    window.addEventListener("devicemotion", this._movimiento);
     clearInterval(this.vigia);
     this.vigia = setInterval(() => this._vigilar(), 250);
     this.base.classList.add("activo");
     this.cb.onCambio(true);
-    this.cb.onEstado("Sostén el teléfono cómodo; inclínalo para conducir.");
+    this.cb.onEstado("Sostén el teléfono cómodo: inclínalo para conducir; gestos para brazo, pala y accesorios.");
     return true;
   }
 
@@ -113,8 +138,11 @@ export class Giroscopio {
     const estaba = this.activo;
     this.activo = false;
     window.removeEventListener("deviceorientation", this._evento);
+    window.removeEventListener("devicemotion", this._movimiento);
     clearInterval(this.vigia);
     this.vigia = null;
+    this.interprete.reiniciar();
+    this.cb.onProgreso?.(null);
     this.base.classList.remove("activo");
     this._pintar(0, 0);
     this._cambiar(null);
@@ -132,6 +160,10 @@ export class Giroscopio {
 
   _vigilar() {
     if (!this.activo) return;
+    if (!this.recibioMov && !this.avisoSinMov && this.recibio && performance.now() - this.desde > SIN_MOVIMIENTO_MS) {
+      this.avisoSinMov = true;
+      this.cb.onEstado("Este navegador no envía el sensor de movimiento: brazo y pala por gestos no funcionarán (luz, sonido y encendido sí).", "aviso");
+    }
     if (performance.now() - this.ultimo > SIN_DATOS_MS) {
       if (this.dir) this._cambiar(null);
       this.cb.onEstado(this.recibio
@@ -150,6 +182,7 @@ export class Giroscopio {
     // Vector "arriba" en coordenadas del dispositivo (x derecha, y hacia el borde superior, z fuera de la pantalla).
     const b = rad(e.beta), g = rad(e.gamma);
     const ux = -Math.sin(g) * Math.cos(b), uy = Math.sin(b), uz = Math.cos(g) * Math.cos(b);
+    this.arriba = { x: ux, y: uy, z: uz };
     // ... y en coordenadas de la PANTALLA, según cómo esté girada.
     const a = rad(anguloPantalla());
     const sx = ux * Math.cos(a) - uy * Math.sin(a);
@@ -161,16 +194,48 @@ export class Giroscopio {
     const x = lado - this.cero.lado;                                   // + = derecha
     const y = envolver(pitch - this.cero.pitch);                       // + = hacia ti = atrás
 
+    // Posturas sostenidas (luz, sonido, encender/apagar): están más allá de la inclinación excesiva.
+    const postura = this.habilitado ? this.interprete.orientacion(ahora, { lado: x, pantallaArriba: uz }) : null;
+
     // Exceso medido SIN suavizar: paro inmediato, sin pasar por direcciones intermedias.
     if (Math.hypot(x, y) > EXCESIVO) {
-      if (!this.trabado) this.cb.onEstado("Inclinación excesiva: carrito detenido. Vuelve a la postura neutral.", "error");
+      if (!this.trabado && !postura) this.cb.onEstado("Inclinación excesiva: carrito detenido. Vuelve a la postura neutral.", "error");
       this.trabado = true;
       this._cambiar(null);
     }
     this.filtro = this.filtro
       ? { x: this.filtro.x + SUAVIZADO * (x - this.filtro.x), y: this.filtro.y + SUAVIZADO * (y - this.filtro.y) }
       : { x, y };
+    // Durante un gesto rápido (golpe o giro) la inclinación no cambia la conducción.
+    if (!this.trabado && !this.interprete.quieto(ahora)) {
+      const mag = Math.hypot(this.filtro.x, this.filtro.y), k = Math.min(mag, MAXIMO) / (mag || 1);
+      this._pintar(this.filtro.x * k, this.filtro.y * k);
+      return;
+    }
     this._procesar(this.filtro.x, this.filtro.y);
+  }
+
+  _leerMovimiento(e) {
+    if (!this.activo) return;
+    const a = e.acceleration, ag = e.accelerationIncludingGravity;
+    if (!ag && !a && !e.rotationRate) return;
+    this.recibioMov = true;
+    this.interprete.movimiento(performance.now(), {
+      acc: a && { x: a.x, y: a.y, z: a.z },
+      accG: ag && { x: ag.x, y: ag.y, z: ag.z },
+      rot: e.rotationRate && { alpha: e.rotationRate.alpha, beta: e.rotationRate.beta, gamma: e.rotationRate.gamma },
+      arriba: this.arriba,
+    });
+  }
+
+  /** Gesto reconocido: brazo y pala solo con el teléfono nivelado (sin conducir). */
+  _gesto(g) {
+    if (!this.activo || !this.habilitado) return;
+    if (g.tipo !== "accesorio") {
+      if (this.trabado) return;
+      if (this.dir) { this.cb.onEstado("Para mover brazo o pala, primero nivela el teléfono (deja de conducir).", "aviso"); return; }
+    }
+    this.cb.onGesto?.(g);
   }
 
   _procesar(x, y) {

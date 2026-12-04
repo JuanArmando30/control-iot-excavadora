@@ -180,6 +180,12 @@ export const CONFIG = Object.freeze({
   }),
 
   /**
+   * Modo Giroscopio: accesorio que alterna cada postura sostenida del teléfono
+   * (ladear a la izquierda, a la derecha y boca abajo). Ver domain/interprete-telefono.js.
+   */
+  giroscopio: Object.freeze({ luz: 10, sonido: 11, encendido: 12 }),
+
+  /**
    * Accesorios que funcionan como INTERRUPTOR (cada orden alterna el estado).
    * El botón muestra si quedó encendido y aparece un aviso breve. El estado se
    * deduce de las órdenes que difunde el servidor por WSS (sin confirmación del ESP).

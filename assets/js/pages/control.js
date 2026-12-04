@@ -75,7 +75,7 @@ const AYUDA = {
   pulso: "Pulso: cada toque envía una orden. Izquierda: conducción · derecha: brazo y pala.",
   joystick: "Joystick: arrastra una perilla (una a la vez); al soltar vuelve al centro y se envía DETENER.",
   voz: "Voz: habla con naturalidad; puedes encadenar órdenes con «y luego». Di «alto» para detener al instante.",
-  giro: "Giroscopio: inclina el teléfono para conducir; el brazo, la pala y los accesorios van con botones (con el teléfono nivelado).",
+  giro: "Giroscopio, sin botones: inclina despacio para conducir; con el teléfono nivelado, levántalo o bájalo de golpe (brazo), gíralo rápido a un lado (pala), ládealo y sostén (luz a la izquierda, sonido a la derecha) o ponlo boca abajo y regrésalo (encender/apagar).",
   tactil: "Táctil: desliza el dedo (o arrastra con el mouse) en línea recta; cada deslizamiento envía una orden. Brazo, pala y accesorios con botones.",
   ia: "IA: ✊ puño y mueve la mano para conducir, ✌️ victoria para brazo y pala, 👍 🤟 ☝️ sostenidos para luz, sonido y encendido. ✋ mano abierta = DETENER.",
 };
@@ -119,9 +119,12 @@ const joysticks = {
 };
 const algunJoystickActivo = () => Object.values(joysticks).some((j) => j.activo);
 
+const giroEstado = (txt, tipo = "") => { const p = $("giroEstado"); p.textContent = txt; p.dataset.tipo = tipo; };
 const giroscopio = new Giroscopio($("nivel"), {
-  onDireccion: (d) => alCambiarDireccion("conduccion", d, O.giroscopio),
-  onEstado: (txt, tipo = "") => { const p = $("giroEstado"); p.textContent = txt; p.dataset.tipo = tipo; },
+  onDireccion: (d) => { alCambiarDireccion("conduccion", d, O.giroscopio); marcarGuiaGiro(d ? "conducir" : null, d ? catalogo.direccion(d, "conduccion")?.codigo : null); },
+  onEstado: giroEstado,
+  onGesto: (g) => alGestoTelefono(g),
+  onProgreso: (p) => pintarProgresoGiro(p),
   onCambio: (on) => {
     const b = $("btnGiro");
     b.setAttribute("aria-pressed", String(on));
@@ -136,6 +139,58 @@ $("btnGiro").addEventListener("click", () => {
   giroscopio.activar();               // primera llamada dentro del toque: iOS exige gesto del usuario
 });
 $("btnCentrar").addEventListener("click", () => giroscopio.centrar());
+
+/* Gestos del teléfono (modo Giroscopio): brazo, pala y accesorios sin botones. */
+const NOMBRE_POSTURA = { luz: "Luz", sonido: "Sonido", encendido: "Encender/Apagar" };
+const guiaGiro = $("guiaGiro");
+
+/** Resalta la fila del gesto (y el chip del código) en la guía; `fugaz` lo apaga solo. */
+function marcarGuiaGiro(gesto, codigo = null, { fugaz = false } = {}) {
+  clearTimeout(marcarGuiaGiro.t);
+  for (const f of guiaGiro.querySelectorAll(".ia-fila")) f.classList.toggle("on", f.dataset.gesto === gesto);
+  for (const ch of guiaGiro.querySelectorAll(".ia-chip[data-codigo]")) ch.classList.toggle("on", codigo != null && Number(ch.dataset.codigo) === codigo);
+  if (fugaz) marcarGuiaGiro.t = setTimeout(() => marcarGuiaGiro(null), 900);
+}
+
+function pintarProgresoGiro(p) {
+  for (const f of guiaGiro.querySelectorAll(".ia-fila")) {
+    const mia = !!p && f.dataset.gesto === p.cual;
+    f.style.setProperty("--p", mia ? String(p.p) : "0");
+    f.classList.toggle("sosteniendo", mia && !p.regresar);
+    f.classList.toggle("regresar", mia && !!p.regresar);
+  }
+  if (!p) return;
+  if (p.regresar) { vibrar([30, 60, 30]); giroEstado(`${NOMBRE_POSTURA[p.cual]}: ahora regresa el teléfono boca arriba.`, "aviso"); }
+  else giroEstado(`Sostén… ${NOMBRE_POSTURA[p.cual]} ${Math.round(p.p * 100)} %`);
+}
+
+async function alGestoTelefono(g) {
+  const cmd = g.tipo === "accesorio" ? catalogo.porCodigo(CONFIG.giroscopio[g.cual]) : catalogo.direccion(g.dir, "brazo");
+  const gesto = g.tipo === "accesorio" ? g.cual : g.tipo;
+  const nombre = g.tipo === "accesorio" ? NOMBRE_POSTURA[g.cual] : cmd ? Catalogo.etiqueta(cmd) : (g.tipo === "brazo" ? `Brazo ${g.dir}` : `Pala ${g.dir}`);
+  if (!cmd || !cmd.activo) { giroEstado(`${nombre}: no está disponible en esta unidad.`, "aviso"); return; }
+  if (!puedeMover()) { explicarBloqueo(); return; }
+  if (mantener.dir) return;                          // una orden a la vez (no debería pasar: los gestos piden el teléfono nivelado)
+  vibrar(g.tipo === "accesorio" ? [40, 50, 40] : 25);
+  marcarGuiaGiro(gesto, cmd.codigo, { fugaz: true });
+  giroEstado(`${nombre}: enviando…`);
+  const r = await enviar(cmd.codigo, O.giroscopio);
+  if (r?.ok) {
+    giroEstado(`${nombre} ✓`, "ok");
+    const fila = guiaGiro.querySelector(`.ia-fila[data-gesto="${gesto}"]`);
+    fila?.classList.add("hecho");
+    setTimeout(() => fila?.classList.remove("hecho"), 700);
+  } else if (r) giroEstado(`${nombre}: no se pudo enviar.`, "error");
+}
+
+/** Luz, sonido y encendido: la guía muestra si quedaron encendidos y si están disponibles. */
+function pintarGuiaGiro() {
+  for (const ch of guiaGiro.querySelectorAll(".ia-chip[data-codigo]")) {
+    const c = Number(ch.dataset.codigo);
+    ch.classList.toggle("no-disp", catalogo.cargado && !catalogo.esActivo(c));
+    if (ch.classList.contains("giro-interruptor")) ch.classList.toggle("encendido", !!interruptores[c]);
+  }
+}
 
 /** Modo Táctil: cada deslizamiento (dedo o mouse) envía un pulso de conducción. */
 const ETIQUETA_DIR = { arriba: "Avanzar", abajo: "Retroceder", izquierda: "Girar a la izquierda", derecha: "Girar a la derecha" };
@@ -186,7 +241,7 @@ const demoVisor = new DemoVisor({
     brazo: { base: $("joystickBrazo"), perilla: $("joyPerillaBrazo") },
   },
   nivel: $("nivel"), tarjeta: $("demoPaso"), stop: $("btnStop"),
-  marcas: [$("guiaIA"), $("iaEscena"), $("tactil")],   // IA: guía y flechas de la cámara · Táctil: flechas de la superficie
+  marcas: [$("guiaIA"), $("iaEscena"), $("tactil"), guiaGiro],   // IA: guía y cámara · Táctil: flechas · Giro: guía de gestos
   tactil,                                              // Táctil: la DEMO dibuja su trazo
   obtenerCatalogo: () => catalogo,
 });
@@ -560,6 +615,7 @@ const interruptores = (() => {
     .map(([c, t]) => [c, typeof guardado[c] === "boolean" ? guardado[c] : !!t.inicial]));
 })();
 for (const [c, on] of Object.entries(interruptores)) botonera.setInterruptor(Number(c), on);
+pintarGuiaGiro();
 
 function alternarInterruptor(codigo, { avisar }) {
   const txt = CONFIG.interruptores[codigo];
@@ -567,13 +623,16 @@ function alternarInterruptor(codigo, { avisar }) {
   interruptores[codigo] = !interruptores[codigo];
   try { localStorage.setItem(LLAVE_INTERRUPTORES, JSON.stringify(interruptores)); } catch { /* */ }
   botonera.setInterruptor(codigo, interruptores[codigo]);
+  pintarGuiaGiro();
   const on = interruptores[codigo];
   const mensaje = on ? txt.on : txt.off;
   log(catalogo.porCodigo(codigo)?.nombre || "Accesorio", mensaje);
   if (avisar) {
     avisoEstado({
       icono: CONFIG.iconos[codigo] || "i-bolt", titulo: mensaje, encendido: on,
-      detalle: on ? "El botón queda encendido; tócalo de nuevo para apagar." : "Toca el botón de nuevo para encender.",
+      detalle: modo === "giro"
+        ? (on ? "Repite el gesto para apagar." : "Repite el gesto para encender.")
+        : (on ? "El botón queda encendido; tócalo de nuevo para apagar." : "Toca el botón de nuevo para encender."),
     });
   }
 }
@@ -674,6 +733,7 @@ function actualizarControles() {
   giroscopio.configurar(listo, new Set(DIRECCIONES.filter((d) => catalogo.direccion(d, "conduccion"))));
   if (!listo && giroscopio.activo) giroscopio.pausar("Pausado: " + motivoBloqueo());
   $("btnGiro").disabled = !listo && !giroscopio.activo;
+  pintarGuiaGiro();
   gestos.configurar(listo, {
     conduccion: new Set(DIRECCIONES.filter((d) => catalogo.direccion(d, "conduccion"))),
     brazo: new Set(DIRECCIONES.filter((d) => catalogo.direccion(d, "brazo"))),

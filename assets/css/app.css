@@ -656,6 +656,22 @@ body {
 .mando.en-demo .ia-fila.demo-activo { opacity: 1; border-color: #b3a8ff; background: #2e2b85; box-shadow: 0 0 18px #8a7cff77; }
 .mando.en-demo .ia-chip.demo-activo { color: #fff; background: #7a6bf5; border-color: #b3a8ff; box-shadow: 0 0 14px #b3a8ffcc; }
 
+/* Modo Giroscopio: sin botones. Guía de gestos con progreso de las posturas sostenidas
+   y el estado de luz, sonido y encendido (los botones centrales se ocultan). */
+.mando[data-modo="giro"] .fila-centro > .secundarios { display: none; }
+.giro-guia .ia-fila { position: relative; overflow: hidden; isolation: isolate; }
+.giro-guia .ia-fila::before {
+  content: ""; position: absolute; inset: 0 auto 0 0; z-index: -1; width: calc(var(--p, 0) * 100%);
+  background: linear-gradient(90deg, #46d3ff22, #46d3ff55); transition: width .08s linear;
+}
+.giro-guia .ia-fila.sosteniendo { border-color: var(--acento); }
+.giro-guia .ia-fila.regresar { border-color: #ffd76a; animation: giro-regresar .8s ease-in-out infinite alternate; }
+@keyframes giro-regresar { to { background: #3a2f0f; } }
+.giro-guia .ia-fila.hecho { border-color: var(--ok); background: #0f3a2a; }
+.giro-guia .ia-nom small { white-space: normal; }   /* la instrucción del gesto completa (2 líneas si hace falta) */
+.giro-guia .giro-interruptor.encendido { color: #2a1a00; background: #ffd96e; border-color: #ffe08a; box-shadow: 0 0 10px #ffc85799; }
+@media (prefers-reduced-motion: reduce) { .giro-guia .ia-fila.regresar { animation: none; } }
+
 /* ---------------------------------- Voz --------------------------------- */
 .voz { display: grid; gap: 8px; width: 100%; max-width: 560px; align-content: center; }
 .voz-fila { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -923,6 +939,16 @@ body {
 .mando[data-modo="ia"] .pad-ia-guia .ia-chip { width: 21px; height: 21px; }
 .mando[data-modo="ia"] .pad-ia-guia .ia-fila[data-forma="Closed_Fist"],
 .mando[data-modo="ia"] .pad-ia-guia .ia-fila[data-forma="Victory"] { grid-column: 1 / -1; }
+/* Giroscopio en vertical: el nivel arriba a todo el ancho y la guía de gestos en dos columnas debajo */
+.mando[data-modo="giro"] {
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "modos modos" "aviso aviso" "izq izq" "der der" "centro centro" "estado estado";
+}
+.mando[data-modo="giro"] .pad-giro-guia .pad-titulo { display: none; }
+.mando[data-modo="giro"] .pad-giro-guia .ia-guia { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.mando[data-modo="giro"] .pad-giro-guia .ia-fila { padding: 3px 6px; gap: 5px; }
+.mando[data-modo="giro"] .pad-giro-guia .ia-chip { width: 21px; height: 21px; }
+.mando[data-modo="giro"] .pad-giro-guia .ia-fila[data-gesto="conducir"] { grid-column: 1 / -1; }
 .mando-modos { grid-area: modos; display: flex; width: 100%; }
 .mando .aviso-linea { grid-area: aviso; margin: var(--g) 0 0; padding: 6px 10px; font-size: .8rem; }
 .pad-izq { grid-area: izq; } .pad-der { grid-area: der; }
@@ -976,6 +1002,13 @@ body {
   .mando[data-modo="ia"] .pad-ia-guia .pad-titulo { display: block; }
   .mando[data-modo="ia"] .pad-ia-guia .ia-guia { grid-template-columns: minmax(0, 1fr); }
   .mando[data-modo="ia"] .pad-ia-guia .ia-chip { width: 24px; height: 24px; }
+  .mando[data-modo="giro"] {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "aviso aviso aviso" "izq modos der" "izq centro der" "estado estado estado";
+  }
+  .mando[data-modo="giro"] .pad-giro-guia .pad-titulo { display: block; }
+  .mando[data-modo="giro"] .pad-giro-guia .ia-guia { grid-template-columns: minmax(0, 1fr); }
+  .mando[data-modo="giro"] .pad-giro-guia .ia-chip { width: 24px; height: 24px; }
   .mando .aviso-linea { margin: 0 0 var(--g); }
   .pad, .vista-voz { margin-top: 0; }
   .pad-centro { justify-content: center; }
@@ -1085,6 +1118,7 @@ body {
   .giro-estado { -webkit-line-clamp: 1; }
   .ia-guia { gap: 2px; }
   .mando[data-modo="ia"] .pad-ia-guia .ia-fila { padding: 1px 6px; }
+  .mando[data-modo="giro"] .pad-giro-guia .ia-fila { padding: 1px 6px; }
   .ia-nom small { display: none; }
   .stop { min-height: 44px; font-size: .95rem; }
   .voz-fila { gap: 8px; }
