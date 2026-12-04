@@ -71,7 +71,7 @@ for (const [concepto, palabras] of Object.entries(VOCAB)) for (const p of palabr
 const PALABRAS = [...INDICE.keys()];
 
 /** Distancia de edición con salida temprana si supera `max`. */
-function distancia(a, b, max) {
+export function distancia(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {

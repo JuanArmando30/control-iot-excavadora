@@ -271,7 +271,8 @@
             </button>
             <div class="voz-transcr">
               <p id="txtMic" class="voz-mic-txt">Toca el micrófono y habla</p>
-              <p id="vozTexto">Habla con naturalidad: «avanza y luego gira a la derecha», «bájale a la pala», «prende la luz».</p>
+              <p id="vozTexto">Di «Excavadora» y luego lo que quieras: «excavadora, haz lo contrario de reversa». Sin la palabra clave: «avanza y luego gira», «prende la luz».</p>
+              <p id="vozIA" class="voz-ia" aria-live="polite" hidden></p>
               <p id="vozResultado" class="voz-res" aria-live="polite"></p>
             </div>
           </div>
@@ -280,6 +281,10 @@
             <div class="form-check form-switch m-0">
               <input id="chkManosLibres" class="form-check-input" type="checkbox" role="switch">
               <label class="form-check-label" for="chkManosLibres">Manos libres</label>
+            </div>
+            <div class="form-check form-switch m-0" title="Con la IA (Gemini), di «Excavadora» y luego cualquier orden">
+              <input id="chkVozIA" class="form-check-input" type="checkbox" role="switch" checked>
+              <label class="form-check-label" for="chkVozIA">IA</label>
             </div>
             <form id="formOrden" class="input-group input-group-sm flex-grow-1">
               <input id="txtOrden" class="form-control" type="text" maxlength="120" autocomplete="off" spellcheck="false"

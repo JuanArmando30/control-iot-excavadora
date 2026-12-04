@@ -30,7 +30,11 @@ export class ControlVoz {
     this.manosLibres = false;
     this.rec = null;
     this.ultimoParo = 0;
+    this.otraVez = false;      // escuchar una frase más aunque no sea manos libres (tras la palabra clave)
   }
+
+  /** Tras esta frase, sigue escuchando una más (se dijo solo la palabra clave). */
+  escucharDeNuevo() { if (this.activa) this.otraVez = true; }
 
   alternar() { this.activa ? this.detener() : this.iniciar(); }
 
@@ -84,8 +88,10 @@ export class ControlVoz {
     rec.onend = () => {
       if (!vigente()) return;
       this.cb.onCambio(false);
-      if (this.activa && this.manosLibres && !document.hidden) {
-        setTimeout(() => { if (this.activa) this._sesion(); }, 400);
+      const otraVez = this.otraVez;
+      this.otraVez = false;
+      if (this.activa && (this.manosLibres || otraVez) && !document.hidden) {
+        setTimeout(() => { if (this.activa) this._sesion(); }, otraVez ? 150 : 400);
       } else {
         this.activa = false;
       }

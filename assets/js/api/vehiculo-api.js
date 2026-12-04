@@ -79,6 +79,10 @@ export const api = {
   /* ---------- Movimiento individual ---------- */
   moverPorCodigo: (v, codigo, origen) =>
     datos(http.post(R.movimientos(id(v)), { codigo, origen }, { auth: "control" })).then(V.movimientoRegistrado),
+  /** Modo Voz con IA: la IA (en el backend) propone un plan; NO mueve nada. */
+  interpretarVoz: (v, texto, anterior = []) =>
+    datos(http.post(R.vozInterpretar(id(v)), { texto, anterior }, { auth: "control", timeoutMs: CONFIG.vozIA.timeoutMs }))
+      .then(V.vozInterpretacion),
 
   /* ---------- DEMO ---------- */
   demos: (v) => datos(http.get(R.demos(id(v)))).then(V.demos),

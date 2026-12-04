@@ -129,6 +129,20 @@ export function movimientoRegistrado(o) {
   };
 }
 
+/** POST /vehiculos/{id}/voz/interpretar: plan propuesto por la IA (la página lo valida otra vez). */
+export function vozInterpretacion(o) {
+  exigirObjeto(o, "voz");
+  const accion = ["mover", "detener", "demo", "nada"].includes(o.accion) ? o.accion : null;
+  if (!accion || !Array.isArray(o.pasos) || !esTexto(o.respuesta)) throw fallo("voz");
+  const pasos = o.pasos.slice(0, 8).map((p) => {
+    exigirObjeto(p, "voz");
+    if (!esEntero(p.codigo)) throw fallo("voz");
+    const s = typeof p.segundos === "number" && Number.isFinite(p.segundos) && p.segundos > 0 ? Math.min(p.segundos, 10) : null;
+    return { codigo: p.codigo, nombre: textoONulo(p.nombre, 60) ?? "", segundos: s };
+  });
+  return { accion, pasos, respuesta: o.respuesta.slice(0, 160), modelo: textoONulo(o.modelo, 60) ?? "", ms: enteroONulo(o.ms) ?? 0 };
+}
+
 export function demoIniciada(o) {
   exigirObjeto(o, "DEMO iniciada");
   if (!esEntero(o.id_demo)) throw fallo("DEMO iniciada");

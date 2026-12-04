@@ -81,6 +81,9 @@ export const invitado = {
   /** `origen`: el modo con que se envió (Pulso, Joystick, Voz…) o WEB_INVITADO en la vista sencilla. */
   mover: (v, codigo, origen = "WEB_INVITADO") => http.post(R.movimientos(id(v)), { codigo, origen }, conToken())
     .then((r) => V.movimientoRegistrado(r.data)),
+  interpretarVoz: (v, texto, anterior = []) =>
+    http.post(R.vozInterpretar(id(v)), { texto, anterior }, { ...conToken(), timeoutMs: CONFIG.vozIA.timeoutMs })
+      .then((r) => V.vozInterpretacion(r.data)),
   iniciarDemo: (v, d) => http.post(R.demoIniciar(id(v), id(d)), undefined, conToken()).then((r) => V.demoIniciada(r.data)),
   cancelarDemo: (v) => http.post(R.demoCancelar(id(v)), undefined, conToken()).then((r) => V.demoCancelada(r.data)),
   ejecucion: (v) => http.get(R.demoEjecucion(id(v)), conToken()).then((r) => V.demoEjecucion(r.data)),

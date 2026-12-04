@@ -30,6 +30,8 @@ const RUTAS = Object.freeze({
   historial: (v) => `/vehiculos/${v}/historial`,
   // Movimiento individual
   movimientos: (v) => `/vehiculos/${v}/movimientos`,
+  // Modo Voz con IA (interpreta; no mueve)
+  vozInterpretar: (v) => `/vehiculos/${v}/voz/interpretar`,
   // DEMO
   demos: (v) => `/vehiculos/${v}/demos`,
   demoActualizar: (v, d) => `/vehiculos/${v}/demos/${d}/actualizar`,
@@ -133,6 +135,7 @@ export const CONFIG = Object.freeze({
     pulso: "WEB_PULSO",
     joystick: "WEB_JOYSTICK",
     voz: "WEB_VOZ",
+    vozIA: "WEB_VOZ_IA",
     boton: "WEB_BOTON",
     teclado: "WEB_TECLADO",
     giroscopio: "WEB_GIROSCOPIO",
@@ -158,6 +161,19 @@ export const CONFIG = Object.freeze({
     luz: 10, sonido: 11, encender: 12,
     pasoMs: 1200,      // pausa entre órdenes de una misma frase ("avanza y luego gira")
     maxPasos: 6,       // tope de órdenes por frase (incluye repeticiones: "avanza tres veces")
+  }),
+
+  /**
+   * Modo Voz con IA (Google Gemini, desde el BACKEND: la clave nunca llega al navegador).
+   * Di la palabra clave y luego cualquier orden: «excavadora, haz lo contrario de reversa».
+   * Sin la palabra clave se usa el intérprete local de siempre; DETENER («alto») nunca
+   * espera a la IA. Si la IA falla, la frase se interpreta localmente.
+   */
+  vozIA: Object.freeze({
+    palabrasClave: ["excavadora"],   // en minúsculas y sin acentos; se aceptan parecidas («escavadora»)
+    esperaOrdenMs: 8000,             // tras decir solo la palabra clave, tiempo para decir la orden
+    timeoutMs: 25000,                // la IA puede tardar (modelo principal + respaldo)
+    renovarMs: 2500,                 // un paso con duración se reenvía (la ESP32 corta cada orden a los 3 s)
   }),
 
   /**

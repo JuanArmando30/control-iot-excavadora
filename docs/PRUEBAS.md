@@ -124,6 +124,24 @@ En Monitoreo (Eventos WSS) cada caso debe mostrar **un solo** DETENER, salvo D2b
 | V13 | «para», «quieto», «no te muevas», «párale» | DETENER inmediato. «para atrás» **no** detiene: retrocede |
 | V14 | «hola qué tal» | No envía nada y sugiere frases de ejemplo |
 
+### VI · Voz con IA (Gemini; requiere `GEMINI_API_KEY` en el `.env` del servidor y el interruptor «IA» encendido)
+
+| # | Frase | Resultado esperado |
+|---|---|---|
+| VI1 | «Excavadora, haz el movimiento contrario a reversa» | Línea «🤖 …» con la explicación y AVANZAR (origen `WEB_VOZ_IA`) |
+| VI2 | «Excavadora» (sola) y luego, sin tocar nada, «sube el brazo» | «🤖 Te escucho…»; el micrófono vuelve a escuchar solo y la orden va a la IA → SUBIR_BRAZO |
+| VI3 | «Excavadora, avanza 2 segundos y toca el claxon» | AVANZAR, DETENER a los ~2 s y SONIDO |
+| VI4 | «Excavadora, avanza 6 segundos» | AVANZAR reenviado cada 2.5 s (la ESP32 corta cada orden a los 3 s) y DETENER a los 6 s |
+| VI5 | Tras VI4: «Excavadora, ahora al revés» | RETROCEDER (la IA recibe el plan anterior) |
+| VI6 | «Excavadora, excava» | Plan de varios pasos (bajar y subir el brazo) |
+| VI7 | «Excavadora, alto» | DETENER **al instante, sin pasar por la IA** |
+| VI8 | Escribe una orden larga y toca DETENER mientras dice «Pensando…» | Solo DETENER; la respuesta que llega después se ignora («Orden cancelada con DETENER») |
+| VI9 | «Excavadora, vuela» / «Excavadora, ¿qué hora es?» | No mueve nada; la IA explica qué sí puede hacer |
+| VI10 | Sin palabra clave: «avanza» | Intérprete local de siempre (origen `WEB_VOZ`), sin llamar a la IA |
+| VI11 | Servidor sin `GEMINI_API_KEY` (o sin cuota) y «Excavadora, avanza» | «🤖 … intérprete local» y AVANZAR con el intérprete local |
+| VI12 | Interruptor «IA» apagado | Todo como antes (sin IA); desaparecen las frases de ejemplo de IA |
+| VI13 | Invitado: «Excavadora, prende la luz y sube el brazo» | Solo usa comandos de su reserva |
+
 ## M · DEMO
 
 **Desde Control (botón «Demo» de la fila central, en los 6 modos):**

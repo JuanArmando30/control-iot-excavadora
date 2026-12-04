@@ -19,7 +19,8 @@ import { Catalogo, DIRECCIONES } from "../domain/catalogo.js";
 import { ComandoService, FASE } from "../domain/comando-service.js";
 import { DemoService } from "../domain/demo-service.js";
 import { demoPreferida } from "../domain/demo-preferida.js";
-import { interpretar, FRASES_EJEMPLO } from "../domain/interprete-voz.js";
+import { interpretar, esParo, FRASES_EJEMPLO } from "../domain/interprete-voz.js";
+import { buscarPalabraClave } from "../domain/palabra-clave.js";
 import { Botonera } from "../ui/botonera.js";
 import { Joystick } from "../ui/joystick.js";
 import { ControlVoz, vozSoportada } from "../ui/voz.js";
@@ -59,6 +60,7 @@ const O = CONFIG.origen;
 const API = RESERVA ? {
   comandos: async () => (await invitado.estado()).comandos.map((c) => ({ ...c, descripcion: null, activo: true })),
   moverPorCodigo: (v, codigo, origen) => invitado.mover(v, codigo, origen),
+  interpretarVoz: (v, texto, anterior) => invitado.interpretarVoz(v, texto, anterior),
   demos: async () => (await invitado.estado()).demos.map((d) => ({ ...d, activo: true })),
   ejecucionDemo: (v) => invitado.ejecucion(v),
   iniciarDemo: (v, d) => invitado.iniciarDemo(v, d),
@@ -74,7 +76,7 @@ const MODOS = ["pulso", "joystick", "voz", "giro", "ia", "tactil"];
 const AYUDA = {
   pulso: "Pulso: cada toque envía una orden. Izquierda: conducción · derecha: brazo y pala.",
   joystick: "Joystick: arrastra una perilla (una a la vez); al soltar vuelve al centro y se envía DETENER.",
-  voz: "Voz: habla con naturalidad; puedes encadenar órdenes con «y luego». Di «alto» para detener al instante.",
+  voz: "Voz: di «Excavadora» y luego lo que quieras (la IA lo entiende: «excavadora, haz lo contrario de reversa»). Sin la palabra clave se usan órdenes directas («avanza y luego gira»). «Alto» detiene al instante.",
   giro: "Giroscopio: inclina despacio para conducir; con el teléfono nivelado, muévelo de golpe hacia arriba o abajo (brazo) o hacia la izquierda o derecha (pala); también puedes deslizar el dedo sobre el teléfono dibujado para la pala. Luz, sonido, encendido y DETENER con sus botones. «Gestos» muestra la guía.",
   tactil: "Táctil: desliza el dedo (o arrastra con el mouse) en línea recta; cada deslizamiento envía una orden. Brazo, pala y accesorios con botones.",
   ia: "IA: ✊ puño y mueve la mano para conducir, ✌️ victoria para brazo y pala, 👍 🤟 ☝️ sostenidos para luz, sonido y encendido. ✋ mano abierta = DETENER.",
@@ -394,16 +396,117 @@ function cancelarSecuenciaVoz(motivo) {
   if (vozSecuencia.plan) pintarVoz(`${vozSecuencia.plan} · ${motivo}.`, "no");
   vozSecuencia.plan = "";
   vozSecuencia.id++;
+  const ia = $("vozIA");
+  if (ia.classList.contains("pensando")) { ia.classList.remove("pensando"); pintarIA(`🤖 Orden ${motivo}.`); }
 }
 const nombreCodigo = (c) => Catalogo.etiqueta(catalogo.porCodigo(c));
 
+/* ---------------------------- Voz con IA ---------------------------- */
+const LLAVE_IA = "vehiculoIot.vozIA";
+const vozIA = {
+  activa: (() => { try { return localStorage.getItem(LLAVE_IA) !== "no"; } catch { return true; } })(),
+  armadoHasta: 0,            // tras decir solo «excavadora»: la siguiente frase va a la IA
+  timer: null,
+};
+const FRASES_IA = ["excavadora, haz lo contrario de reversa", "excavadora, avanza 2 segundos y toca el claxon",
+  "excavadora, excava", "excavadora, ahora al revés"];
+const ACCESORIOS = new Set([CONFIG.voz.luz, CONFIG.voz.sonido, CONFIG.voz.encender]);
+const pintarIA = (texto = "") => { const p = $("vozIA"); p.textContent = texto; p.hidden = !texto; };
+const segundosTxt = (s) => `${Number.isInteger(s) ? s : s.toFixed(1)} s`;
+
+function desarmarIA() {
+  vozIA.armadoHasta = 0;
+  clearTimeout(vozIA.timer);
+}
+function armarIA() {
+  vozIA.armadoHasta = Date.now() + CONFIG.vozIA.esperaOrdenMs;
+  pintarIA("🤖 Te escucho… dime la orden.");
+  voz.escucharDeNuevo();
+  clearTimeout(vozIA.timer);
+  vozIA.timer = setTimeout(() => { if (vozIA.armadoHasta && Date.now() >= vozIA.armadoHasta) { desarmarIA(); pintarIA(""); } },
+    CONFIG.vozIA.esperaOrdenMs + 50);
+}
+
 /**
  * @param {string|string[]} entrada frase escrita o alternativas del reconocedor.
- * Se usa la primera alternativa que se entienda; "alto" en cualquiera gana.
+ * @param {{escrita?:boolean}} [op] escrita en el cuadro de texto: con la IA activa va directo a la IA.
+ * «Alto» nunca espera a la IA. Con la IA activa, la frase con la palabra clave (o la que sigue a
+ * decir solo la palabra clave) la interpreta la IA; el resto, el intérprete local de siempre.
  */
-async function ejecutarFrase(entrada) {
+async function ejecutarFrase(entrada, { escrita = false } = {}) {
   const opciones = [].concat(entrada).map((t) => String(t).trim()).filter(Boolean);
   if (!opciones.length) return;
+  if (vozIA.activa && !opciones.some(esParo)) {
+    const conClave = opciones.map((t) => ({ t, c: buscarPalabraClave(t) })).find((x) => x.c);
+    const armado = Date.now() < vozIA.armadoHasta;
+    if (conClave || armado || escrita) {
+      const orden = conClave ? conClave.c.orden : opciones[0];
+      if (conClave && conClave.t !== opciones[0]) $("vozTexto").textContent = conClave.t;
+      if (!orden) { armarIA(); return; }
+      desarmarIA();
+      await ejecutarConIA(orden);
+      return;
+    }
+  }
+  desarmarIA();
+  pintarIA("");
+  await ejecutarLocal(opciones);
+}
+
+/** La IA (en el backend) propone un plan; aquí se valida otra vez y se ejecuta con los envíos de siempre. */
+async function ejecutarConIA(orden) {
+  if (!puedeControlar()) { pedirAcceso(); return; }
+  if (demo.activa) { pintarVoz("Ya hay una DEMO en ejecución. Di «alto» para cancelarla.", "no"); return; }
+  cancelarSecuenciaVoz("cancelada por una orden nueva");
+  const id = vozSecuencia.id;
+  pintarIA(`🤖 Pensando: «${orden}»…`);
+  pintarVoz("");
+  $("vozIA").classList.add("pensando");
+  let r;
+  try {
+    r = await API.interpretarVoz(V, orden.slice(0, 300), vozSecuencia.ultima);
+  } catch (e) {
+    if (id !== vozSecuencia.id) return;                      // DETENER u otra frase mientras pensaba
+    $("vozIA").classList.remove("pensando");
+    if (e.status === 401) { pintarIA(""); perderAcceso(e.message); return; }
+    if ([403, 404, 409, 422].includes(e.status)) { pintarIA(""); pintarVoz(e.message, "no"); return; }
+    // IA no configurada, sin cuota, lenta o sin red: se entiende con el intérprete local.
+    const motivo = e.status === 429 || e.status === 503 ? e.message : "La IA no respondió.";
+    pintarIA(`🤖 ${/intérprete local/.test(motivo) ? motivo : motivo.replace(/\.?$/, "; uso el intérprete local.")}`);
+    await ejecutarLocal([orden]);
+    return;
+  }
+  if (id !== vozSecuencia.id) return;
+  $("vozIA").classList.remove("pensando");
+  pintarIA(`🤖 ${r.respuesta}`);
+  log("Voz IA", `${r.accion} · ${r.modelo} · ${r.ms} ms`);
+
+  if (r.accion === "detener") { await detenerTodo(O.vozIA); return; }
+  if (r.accion === "demo") { await iniciarDemoPorVoz(); return; }
+  if (r.accion !== "mover" || !r.pasos.length) { pintarVoz("Sin movimientos.", "no"); return; }
+
+  const pasos = r.pasos.map((p) => p.codigo);
+  const faltan = pasos.filter((c) => !catalogo.esActivo(c));
+  if (faltan.length) { pintarVoz(`No disponible en el catálogo: ${[...new Set(faltan)].map(nombreCodigo).join(", ")}.`, "no"); return; }
+  if (!puedeMover()) { pintarVoz("Control bloqueado: " + motivoBloqueo(), "no"); return; }
+  const plan = r.pasos.map((p) => nombreCodigo(p.codigo) + (p.segundos ? ` ${segundosTxt(p.segundos)}` : "")).join(" → ");
+  vozSecuencia.ultima = pasos;
+  await ejecutarSecuencia(pasos, plan, "", {
+    origen: O.vozIA, duraciones: r.pasos.map((p) => (p.segundos ? Math.round(p.segundos * 1000) : 0)),
+  });
+}
+
+async function iniciarDemoPorVoz() {
+  const d = demoElegida();
+  if (!d) { pintarVoz("No hay DEMO activas: créalas en Administración.", "no"); return; }
+  if (demo.activa) { pintarVoz("Ya hay una DEMO en ejecución. Di «alto» para cancelarla.", "no"); return; }
+  if (!puedeMover()) { pintarVoz("Control bloqueado: " + motivoBloqueo(), "no"); return; }
+  pintarVoz(`Iniciando DEMO «${d.nombre}»…`, "ok");
+  await iniciarDemoElegida(d);
+}
+
+/** Intérprete local (sin IA): se usa la primera alternativa que se entienda; "alto" en cualquiera gana. */
+async function ejecutarLocal(opciones) {
   const lecturas = opciones.map((t) => ({ texto: t, i: interpretar(t) }));
   const paro = lecturas.find((l) => l.i && (l.i.tipo === "stop" || l.i.tipo === "cancelar"));
   const util = paro || lecturas.find((l) => l.i && (l.i.tipo !== "secuencia" || l.i.pasos.length)) || lecturas[0];
@@ -412,15 +515,7 @@ async function ejecutarFrase(entrada) {
 
   if (!i) { pintarVoz(`No entendí «${texto}». Prueba: «avanza», «sube el brazo», «prende la luz».`, "no"); return; }
   if (i.tipo === "stop" || i.tipo === "cancelar") { pintarVoz("DETENER", "ok"); await detenerTodo(O.voz); return; }
-  if (i.tipo === "demo") {
-    const d = demoElegida();
-    if (!d) { pintarVoz("No hay DEMO activas: créalas en Administración.", "no"); return; }
-    if (demo.activa) { pintarVoz("Ya hay una DEMO en ejecución. Di «alto» para cancelarla.", "no"); return; }
-    if (!puedeMover()) { pintarVoz("Control bloqueado: " + motivoBloqueo(), "no"); return; }
-    pintarVoz(`Iniciando DEMO «${d.nombre}»…`, "ok");
-    await iniciarDemoElegida(d);
-    return;
-  }
+  if (i.tipo === "demo") { await iniciarDemoPorVoz(); return; }
 
   let pasos = i.pasos || [];
   if (i.tipo === "repetir") {
@@ -445,7 +540,11 @@ async function ejecutarFrase(entrada) {
   await ejecutarSecuencia(pasos, plan, nota);
 }
 
-async function ejecutarSecuencia(pasos, plan, nota) {
+/**
+ * @param {{origen?:string, duraciones?:number[]}} [op] duraciones (ms, 0 = normal): el paso se reenvía cada
+ *   `renovarMs` (la ESP32 corta cada orden a los 3 s) y, si sigue un accesorio o es el último, se envía DETENER.
+ */
+async function ejecutarSecuencia(pasos, plan, nota, { origen = O.voz, duraciones = [] } = {}) {
   const id = ++vozSecuencia.id;
   vozSecuencia.plan = plan;
   for (let k = 0; k < pasos.length; k++) {
@@ -453,10 +552,26 @@ async function ejecutarSecuencia(pasos, plan, nota) {
     if (!puedeMover()) { vozSecuencia.plan = ""; pintarVoz(`${plan} · detenido: ${motivoBloqueo()}`, "no"); return; }
     const avance = pasos.length > 1 ? ` (${k + 1}/${pasos.length})` : "";
     pintarVoz(`${plan}${avance} · enviando ${nombreCodigo(pasos[k])}…${nota}`, "ok");
-    const r = await enviar(pasos[k], O.voz);
+    const r = await enviar(pasos[k], origen);
     if (id !== vozSecuencia.id) return;
     if (!r?.ok) { vozSecuencia.plan = ""; pintarVoz(`${plan} · no se pudo enviar ${nombreCodigo(pasos[k])}.`, "no"); return; }
-    if (k < pasos.length - 1) await espera(CONFIG.voz.pasoMs);
+    const ms = duraciones[k] || 0;
+    if (ms > 0) {
+      for (let resta = ms; resta > 0;) {
+        const t = Math.min(resta, CONFIG.vozIA.renovarMs);
+        await espera(t);
+        resta -= t;
+        if (id !== vozSecuencia.id) return;
+        if (resta <= 0) break;
+        if (!puedeMover()) { vozSecuencia.plan = ""; pintarVoz(`${plan} · detenido: ${motivoBloqueo()}`, "no"); return; }
+        const otra = await enviar(pasos[k], origen);
+        if (id !== vozSecuencia.id) return;
+        if (!otra?.ok) { vozSecuencia.plan = ""; pintarVoz(`${plan} · no se pudo continuar ${nombreCodigo(pasos[k])}.`, "no"); return; }
+      }
+      const siguiente = pasos[k + 1];
+      if (siguiente == null || ACCESORIOS.has(siguiente)) await detenerMovimiento(origen);
+      if (id !== vozSecuencia.id) return;
+    } else if (k < pasos.length - 1) await espera(CONFIG.voz.pasoMs);
   }
   if (id !== vozSecuencia.id) return;
   vozSecuencia.plan = "";
@@ -474,10 +589,24 @@ $("formOrden").addEventListener("submit", (e) => {
   if (!t) return;
   $("txtOrden").value = "";
   $("vozTexto").textContent = t;
-  ejecutarFrase(t);
+  ejecutarFrase(t, { escrita: true });
 });
-$("chipsVoz").replaceChildren(...FRASES_EJEMPLO.map((f) =>
-  el("button", { class: "chip", text: f, attrs: { type: "button" }, on: { click: () => { $("vozTexto").textContent = f; ejecutarFrase(f); } } })));
+const chipVoz = (f, ia) => el("button", { class: ia ? "chip chip-ia" : "chip", text: f, attrs: { type: "button" },
+  on: { click: () => { $("vozTexto").textContent = f; ejecutarFrase(f); } } });
+function pintarChipsVoz() {
+  $("chipsVoz").replaceChildren(...(vozIA.activa ? FRASES_IA.map((f) => chipVoz(f, true)) : []),
+    ...FRASES_EJEMPLO.map((f) => chipVoz(f, false)));
+}
+pintarChipsVoz();
+const chkIA = $("chkVozIA");
+chkIA.checked = vozIA.activa;
+chkIA.addEventListener("change", (e) => {
+  vozIA.activa = e.target.checked;
+  try { localStorage.setItem(LLAVE_IA, vozIA.activa ? "si" : "no"); } catch { /* modo privado */ }
+  desarmarIA();
+  pintarIA(vozIA.activa ? "🤖 IA activa: di «Excavadora» y luego tu orden." : "");
+  pintarChipsVoz();
+});
 if (!vozSoportada()) {
   $("vozEstado").textContent = "Este navegador no tiene reconocimiento de voz. Escribe la orden o dicta con el teclado del teléfono.";
 }
@@ -783,7 +912,7 @@ function leerModo() {
 
 function setModo(nuevo) {
   if (!MODOS.includes(nuevo)) nuevo = "pulso";
-  if (modo === "voz" && nuevo !== "voz") { voz.detener(); cancelarSecuenciaVoz("cancelada al cambiar de modo"); }
+  if (modo === "voz" && nuevo !== "voz") { voz.detener(); desarmarIA(); cancelarSecuenciaVoz("cancelada al cambiar de modo"); }
   if (nuevo !== "giro") giroscopio.pausar();
   if (nuevo !== "ia") gestos.pausar();
   tactil.cancelar();
