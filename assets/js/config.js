@@ -196,6 +196,21 @@ export const CONFIG = Object.freeze({
   }),
 
   /**
+   * Gemelo digital en AR (WebXR) o en 3D: botón «AR» de la barra superior, funciona con
+   * cualquier modo. three.js se descarga de jsDelivr con versión fija (la CSP ya permite
+   * ese dominio) y SOLO al abrir la vista. El modelo 3D se arma con piezas en el código.
+   * El gemelo se mueve con lo que el servidor difunde por WSS (de cualquier modo, de la
+   * DEMO y de otros usuarios); no manda órdenes por su cuenta.
+   */
+  ar: Object.freeze({
+    libreria: "https://cdn.jsdelivr.net/npm/three@0.187.0/+esm",
+    /** Qué mueven GIRAR_PALA_IZQ/DER en el modelo: "cuchara" (la pala se recoge o se abre) o "torre" (gira la cabina). */
+    giroPala: "cuchara",
+    movimientoMs: 3000,             // la ESP32 corta cada orden individual a los 3 s (sin DETENER)
+    escalas: Object.freeze([1, 2, 4]),   // botón «Tamaño»: 1 = ~45 cm de largo, como la excavadora real
+  }),
+
+  /**
    * Accesorios que funcionan como INTERRUPTOR (cada orden alterna el estado).
    * El botón muestra si quedó encendido y aparece un aviso breve. El estado se
    * deduce de las órdenes que difunde el servidor por WSS (sin confirmación del ESP).

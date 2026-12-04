@@ -4,6 +4,8 @@
  * encendido y DETENER), seis modos de manejo (Pulso, Joystick, Voz,
  * Giroscopio, IA con gestos de la mano y Táctil) y panel
  * de conectividad, todo en una sola pantalla.
+ * Botón «AR» (barra superior): gemelo digital en realidad aumentada (o en 3D sin AR) con el
+ * mismo mando encima, sin importar el modo; la excavadora 3D imita lo que difunde el servidor.
  * El seguimiento (último movimiento e historial) está en Monitoreo. La DEMO se elige e inicia aquí y se
  * vigila para bloquear el mando mientras corre y para que DETENER la cancele.
  *
@@ -21,6 +23,8 @@ import { DemoService } from "../domain/demo-service.js";
 import { demoPreferida } from "../domain/demo-preferida.js";
 import { interpretar, esParo, FRASES_EJEMPLO } from "../domain/interprete-voz.js";
 import { buscarPalabraClave } from "../domain/palabra-clave.js";
+import { Gemelo } from "../domain/gemelo.js";
+import { VisorAR, soportaAR } from "../ui/ar/visor-ar.js";
 import { Botonera } from "../ui/botonera.js";
 import { Joystick } from "../ui/joystick.js";
 import { ControlVoz, vozSoportada } from "../ui/voz.js";
@@ -315,6 +319,7 @@ comandos.addEventListener("fase", (e) => {
   if (e.detail.codigo === catalogo.detener?.codigo) pintarStop(e.detail.fase);
 });
 comandos.addEventListener("paro", (e) => {
+  if (e.detail.ok) gemelo.parar();
   if (e.detail.ok) log("DETENER", "registrado por la API (no confirma ejecución física)");
   else { toast("DETENER falló: " + e.detail.mensaje, "error"); log("Error", "DETENER: " + e.detail.mensaje); }
 });
@@ -611,6 +616,59 @@ if (!vozSoportada()) {
   $("vozEstado").textContent = "Este navegador no tiene reconocimiento de voz. Escribe la orden o dicta con el teclado del teléfono.";
 }
 
+/* ---------------------- Gemelo digital (AR / 3D) ---------------------- */
+/* Un solo botón, en la barra superior, para cualquier modo. La excavadora 3D se mueve con lo
+   que el servidor difunde por WSS (este mando, la DEMO u otros usuarios): no envía órdenes. */
+const gemelo = new Gemelo({ codigoDetener: () => catalogo.detener?.codigo ?? null });
+/** En AR la cámara trasera y el movimiento del teléfono ya los usa la realidad aumentada. */
+const MODOS_SIN_AR = new Set(["giro", "ia"]);
+const AVISO_SIN_AR = "Giroscopio e IA (gestos con la cámara) no funcionan dentro de AR: úsalos fuera de la vista AR.";
+let modoAntesAR = null;
+const visorAR = new VisorAR({
+  ui: {
+    capa: $("capaAR"), escena: $("arEscena"), ranura: $("arRanura"), mando: mandoEl, tipo: $("arTipo"),
+    accion: $("arAccion"), pista: $("arPista"),
+    btnSalir: $("btnSalirAR"), btnTamano: $("btnTamanoAR"), btnRecolocar: $("btnRecolocarAR"), btnMando: $("btnMandoAR"),
+  },
+  gemelo,
+  onEntrar: (tipo) => {
+    $("btnAR").setAttribute("aria-pressed", "true");
+    if (tipo !== "ar") return;
+    if (MODOS_SIN_AR.has(modo)) {
+      modoAntesAR = modo;
+      setModo("pulso");
+      toast("Giroscopio e IA no funcionan dentro de AR: cambié a Pulso mientras tanto.", "info");
+    }
+    for (const b of botonesModo) {
+      if (!MODOS_SIN_AR.has(b.dataset.modo)) continue;
+      b.dataset.titulo ??= b.title;
+      b.disabled = true;
+      b.title = "No disponible dentro de AR";
+    }
+  },
+  onSalir: () => {
+    $("btnAR").setAttribute("aria-pressed", "false");
+    for (const b of botonesModo) {
+      if (!MODOS_SIN_AR.has(b.dataset.modo)) continue;
+      b.disabled = false;
+      b.title = b.dataset.titulo || b.title;
+    }
+    if (modoAntesAR) { const m = modoAntesAR; modoAntesAR = null; setModo(m); }
+    $("btnAR").focus();
+  },
+  onAviso: (texto, tipo) => toast(texto, tipo),
+});
+visorAR.conexion(false);
+$("btnAR").addEventListener("click", () => visorAR.abrir());     // sin esperas antes: AR exige el gesto del usuario
+soportaAR().then((si) => {
+  visorAR.ar = si;
+  const b = $("btnAR");
+  b.querySelector("span").textContent = si ? "AR" : "3D";
+  b.title = si ? "Ver el gemelo digital de la excavadora en realidad aumentada (funciona con cualquier modo)"
+    : "Ver el gemelo digital de la excavadora en 3D (este dispositivo no tiene realidad aumentada)";
+  b.setAttribute("aria-label", si ? "Ver la excavadora en realidad aumentada" : "Ver la excavadora en 3D");
+});
+
 /* ------------------------------- DEMO ------------------------------- */
 /* Botón «Demo» (fila central, visible en todos los modos). Abre un panel para
    elegir la DEMO e iniciarla (el panel es la confirmación). Mientras corre
@@ -755,7 +813,7 @@ const interruptores = (() => {
   return Object.fromEntries(Object.entries(CONFIG.interruptores)
     .map(([c, t]) => [c, typeof guardado[c] === "boolean" ? guardado[c] : !!t.inicial]));
 })();
-for (const [c, on] of Object.entries(interruptores)) botonera.setInterruptor(Number(c), on);
+for (const [c, on] of Object.entries(interruptores)) { botonera.setInterruptor(Number(c), on); gemelo.setInterruptor(Number(c), on); }
 
 function alternarInterruptor(codigo, { avisar }) {
   const txt = CONFIG.interruptores[codigo];
@@ -763,6 +821,7 @@ function alternarInterruptor(codigo, { avisar }) {
   interruptores[codigo] = !interruptores[codigo];
   try { localStorage.setItem(LLAVE_INTERRUPTORES, JSON.stringify(interruptores)); } catch { /* */ }
   botonera.setInterruptor(codigo, interruptores[codigo]);
+  gemelo.setInterruptor(codigo, interruptores[codigo]);
   const on = interruptores[codigo];
   const mensaje = on ? txt.on : txt.off;
   log(catalogo.porCodigo(codigo)?.nombre || "Accesorio", mensaje);
@@ -777,6 +836,7 @@ function alternarInterruptor(codigo, { avisar }) {
 demo.addEventListener("cambio", (e) => {
   mandoEl.classList.toggle("en-demo", e.detail.activa);       // mando atenuado: solo brilla lo que hace la DEMO
   if (!e.detail.activa) demoVisor.fin();
+  if (e.detail.evento === "demo_finalizada" || e.detail.evento === "demo_cancelada") gemelo.parar();
   else if (e.detail.evento === "demo_iniciada") demoVisor.inicio(e.detail.nombre, e.detail.total);
   pintarBotonDemo();
   if (e.detail.evento === "demo_iniciada") log("DEMO", `«${e.detail.nombre}» en ejecución`);
@@ -788,6 +848,7 @@ demo.addEventListener("cambio", (e) => {
 ws.addEventListener("estado", (e) => {
   const antes = wsAbierto;
   wsAbierto = e.detail.estado === WS.ABIERTO;
+  visorAR.conexion(wsAbierto);
   if (wsAbierto && !antes) {
     log("WSS", "En línea · " + e.detail.detalle);
     demo.sincronizar().catch(() => {});     // recupera eventos perdidos durante el corte
@@ -801,6 +862,7 @@ ws.addEventListener("mensaje", (e) => {
   const ev = e.detail;
   if (ev.evento === "pong") return;
   const deDemo = demo.procesarEvento(ev);
+  gemelo.evento(ev);                                                  // la excavadora 3D imita lo que hace la real
   if (ev.evento === "movimiento_individual" && ev.codigo != null) comandos.registrarEventoServidor(ev.codigo);
   if ((ev.evento === "movimiento_individual" || ev.evento === "demo_movimiento") && CONFIG.interruptores[ev.codigo]) {
     alternarInterruptor(ev.codigo, { avisar: ev.evento === "movimiento_individual" });   // la DEMO no llena de avisos
@@ -912,6 +974,7 @@ function leerModo() {
 
 function setModo(nuevo) {
   if (!MODOS.includes(nuevo)) nuevo = "pulso";
+  if (visorAR.tipo === "ar" && MODOS_SIN_AR.has(nuevo)) { toast(AVISO_SIN_AR, "info"); return; }
   if (modo === "voz" && nuevo !== "voz") { voz.detener(); desarmarIA(); cancelarSecuenciaVoz("cancelada al cambiar de modo"); }
   if (nuevo !== "giro") giroscopio.pausar();
   if (nuevo !== "ia") gestos.pausar();

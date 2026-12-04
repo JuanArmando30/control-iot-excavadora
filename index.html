@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' https://cdn.jsdelivr.net; img-src 'self' data:; media-src 'self' blob: mediastream:; font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://vehiculos-juan.duckdns.org wss://vehiculos-juan.duckdns.org; base-uri 'self'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Control remoto de la excavadora IoT: mando de conducción, mando de brazo y pala, giroscopio, gestos con la mano (IA), táctil (deslizar), luz, sonido, encendido, voz y DETENER.">
+  <meta name="description" content="Control remoto de la excavadora IoT: mando de conducción, mando de brazo y pala, giroscopio, gestos con la mano (IA), táctil (deslizar), luz, sonido, encendido, voz, DETENER y gemelo digital en realidad aumentada.">
   <meta name="theme-color" content="#060d24">
   <title>Control · Excavadora IoT</title>
   <link rel="icon" href="assets/icons/favicon.ico" sizes="16x16 32x32 48x48">
@@ -52,6 +52,9 @@
       <div class="acciones-sup">
         <label class="visually-hidden" for="selUnidad">Unidad</label>
         <select id="selUnidad" class="form-select form-select-sm sel-unidad" hidden></select>
+        <button id="btnAR" class="btn btn-sm btn-ar" type="button" title="Ver el gemelo digital de la excavadora en realidad aumentada (funciona con cualquier modo)" aria-label="Ver la excavadora en realidad aumentada">
+          <svg class="ico" aria-hidden="true"><use href="assets/icons/sprite.svg#i-cubo"/></svg><span>AR</span>
+        </button>
         <button id="btnClave" class="btn btn-sm btn-outline-warning btn-clave" type="button">
           <svg class="ico" aria-hidden="true"><use href="assets/icons/sprite.svg#i-key"/></svg><span>Sin clave</span>
         </button>
@@ -306,5 +309,25 @@
       <p class="mb-0">Desarrollado por <strong>Juan Armando Castillo Rodríguez</strong> · 2026</p>
     </div>
   </footer>
+
+  <!-- Gemelo digital: AR (cámara de fondo) o 3D. El mando de arriba se mueve aquí mientras está abierta. -->
+  <div id="capaAR" class="capa-ar" role="dialog" aria-modal="true" aria-label="Gemelo digital de la excavadora" hidden>
+    <div id="arEscena" class="capa-ar-escena"></div>
+    <div class="capa-ar-barra">
+      <button id="btnSalirAR" class="capa-ar-btn capa-ar-salir" type="button" aria-label="Salir de la vista AR">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons/sprite.svg#i-x"/></svg><span>Salir</span></button>
+      <span id="arTipo" class="capa-ar-chip capa-ar-tipo" data-nivel="mal" title="Sin conexión en tiempo real">AR</span>
+      <span id="arAccion" class="capa-ar-chip capa-ar-accion" aria-live="polite">Quieta</span>
+      <span class="capa-ar-espacio"></span>
+      <button id="btnMandoAR" class="capa-ar-btn capa-ar-mando-btn" type="button" aria-pressed="true" title="Mostrar u ocultar el mando (DETENER siempre queda visible)" aria-label="Mostrar u ocultar el mando">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons/sprite.svg#i-gamepad"/></svg><span>Mando</span></button>
+      <button id="btnTamanoAR" class="capa-ar-btn" type="button" title="Tamaño de la excavadora" aria-label="Cambiar el tamaño de la excavadora">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons/sprite.svg#i-escala"/></svg><span>1×</span></button>
+      <button id="btnRecolocarAR" class="capa-ar-btn capa-ar-recolocar" type="button" title="Volver a colocar la excavadora" aria-label="Volver a colocar la excavadora">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons/sprite.svg#i-ancla"/></svg><span>Recolocar</span></button>
+    </div>
+    <p id="arPista" class="capa-ar-pista" aria-live="polite" hidden></p>
+    <div id="arRanura" class="capa-ar-mando"></div>
+  </div>
 </body>
 </html>

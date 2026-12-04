@@ -142,6 +142,30 @@ En Monitoreo (Eventos WSS) cada caso debe mostrar **un solo** DETENER, salvo D2b
 | VI12 | Interruptor «IA» apagado | Todo como antes (sin IA); desaparecen las frases de ejemplo de IA |
 | VI13 | Invitado: «Excavadora, prende la luz y sube el brazo» | Solo usa comandos de su reserva |
 
+## AR · Gemelo digital (botón «AR» de la barra superior; con cualquier modo)
+
+En un Android con Chrome y «Servicios de Google Play para AR» (Play Store) el botón dice **AR**; en iPhone o PC dice **3D**.
+
+| # | Acción | Resultado esperado |
+|---|---|---|
+| AR1 | Android: tocar «AR» | Pide permiso de cámara la primera vez; cámara a pantalla completa, barra arriba y el mando abajo semitransparente; pista «Apunta la cámara al piso…» |
+| AR2 | Mover el teléfono despacio apuntando al piso | Aparece un aro azul sobre el piso; pista «Toca la pantalla (fuera de los controles)…» |
+| AR3 | Tocar la cámara (no un botón) | La excavadora 3D queda en el piso, de espaldas a ti; la pista desaparece |
+| AR4 | Tocar un botón del mando con el aro visible | Solo hace lo del botón: no coloca ni mueve la excavadora 3D de lugar |
+| AR5 | Pulso: Avanzar | La real y la 3D avanzan (chip «Avanzando»); las zapatas de las orugas giran; a los ~3 s sin otra orden la 3D se detiene, como la ESP32 |
+| AR6 | Girar izq./der., Subir/Bajar brazo, Pala izq./der. | La 3D hace lo mismo y la pieza que se mueve brilla; con DETENER se queda quieta al instante |
+| AR7 | Luz / Sonido / On-Off | Faros y haces de luz · ondas sobre la cabina · baliza, humo y vibración del motor (según el estado del botón) |
+| AR8 | Cambiar a Joystick o Voz sin salir; decir «Excavadora, avanza 2 segundos» | Funciona igual; la 3D avanza ~2 s |
+| AR9 | Estar en Giroscopio o IA y tocar «AR» | Cambia a Pulso con aviso; Giro e IA quedan deshabilitados dentro de AR; al salir regresa al modo anterior |
+| AR10 | «Mando» | Queda solo DETENER y la cámara se ve completa; tocar otra vez lo restaura |
+| AR11 | «Tamaño» y «Recolocar» | 1× → 2× → 4×; «Recolocar» vuelve a mostrar el aro para ponerla en otro lugar |
+| AR12 | Iniciar una DEMO (botón Demo) dentro de AR | El panel de la DEMO se ve encima; la 3D reproduce cada paso con su duración |
+| AR13 | Otra persona (otra pestaña o teléfono) mueve la misma unidad | La 3D también se mueve (sigue lo que difunde el servidor) |
+| AR14 | Salir con «Salir» o con el botón «atrás» del teléfono | Vuelve la página normal con el mando en su lugar y el modo anterior |
+| AR15 | iPhone o PC: tocar «3D» | Escenario 3D con cuadrícula; arrastrar gira la cámara, pellizcar/rueda acerca; la cámara sigue a la excavadora; «Centrar» la regresa al origen |
+| AR16 | Sin conexión WSS | Punto rojo en el chip AR/3D; la 3D no se mueve (no inventa movimientos) |
+| AR17 | Android sin «Servicios de Google Play para AR» o permiso de cámara negado | Aviso «Realidad aumentada: …» y se abre la vista 3D |
+
 ## M · DEMO
 
 **Desde Control (botón «Demo» de la fila central, en los 6 modos):**

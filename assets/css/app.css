@@ -1347,3 +1347,85 @@ body {
 .is-reportado { box-shadow: 0 0 0 3px var(--ok), 0 0 18px #34e0a888 !important; }
 .codigo-largo { font-size: .95rem; letter-spacing: .02em; overflow-wrap: anywhere; }
 .tabla-mov-caja:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+/* ==========================================================================
+   GEMELO DIGITAL · AR (WebXR) o 3D, con cualquier modo de manejo
+   El botón «AR» vive en la barra superior. Al abrirlo, la capa ocupa toda la
+   pantalla: arriba la escena (cámara en AR, escenario 3D sin AR) y abajo el
+   MISMO mando de la página, compacto. En AR todo es transparente salvo los
+   controles, para que se vea la cámara.
+   ========================================================================== */
+.btn-ar {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 40px; white-space: nowrap; font-weight: 700;
+  color: #00121b; border: 1px solid #c4f5ff; background: linear-gradient(180deg, #7fe4ff, var(--acento));
+  box-shadow: 0 0 14px #46d3ff55;
+}
+.btn-ar:hover, .btn-ar:focus-visible { color: #00121b; background: linear-gradient(180deg, #a6edff, #5fdbff); border-color: #fff; }
+.btn-ar .ico { width: 18px; height: 18px; }
+
+html.con-ar .barra-sup, html.con-ar .contenido-control, html.con-ar .pie, html.con-ar .saltar { display: none !important; }
+html.con-xr, html.con-xr body { background: transparent !important; }
+
+.capa-ar {
+  position: fixed; inset: 0; z-index: 1040; display: flex; flex-direction: column;
+  background: var(--fondo); color: var(--texto);
+  padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+}
+.capa-ar.en-xr { background: transparent; }
+.capa-ar-escena { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.capa-ar-escena canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.capa-ar-escena canvas:active { cursor: grabbing; }
+
+.capa-ar-barra {
+  position: absolute; z-index: 2; left: 8px; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px);
+  display: flex; align-items: center; gap: 6px; pointer-events: none;
+}
+.capa-ar-barra > * { pointer-events: auto; }
+.capa-ar-espacio { flex: 1 1 auto; pointer-events: none !important; }
+.capa-ar-btn, .capa-ar-chip {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 6px 12px; border-radius: 12px;
+  border: 1px solid var(--panel-borde); background: #0a1434d9; color: var(--texto); font: inherit; font-size: .82rem; font-weight: 600;
+  white-space: nowrap; box-shadow: 0 6px 18px #0008;
+}
+.capa-ar-btn { touch-action: manipulation; }
+.capa-ar-btn:hover { border-color: var(--acento); }
+.capa-ar-salir { border-color: #ff8fa3; }
+.capa-ar-chip { min-height: 30px; padding: 4px 10px; font-size: .74rem; }
+.capa-ar-tipo { flex: none; color: #00121b; background: var(--acento); border-color: #c4f5ff; font-weight: 800; letter-spacing: .06em; }
+.capa-ar-tipo::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--mal); border: 1px solid #00121b55; }
+.capa-ar-tipo[data-nivel="ok"]::before { background: #0d9b6c; box-shadow: 0 0 6px #0d9b6c; }
+.capa-ar-accion { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 20px; }
+.capa-ar-accion[data-activa="si"] { color: #00121b; background: var(--ok); border-color: #b8ffe8; }
+.capa-ar-btn { flex: none; }
+
+.capa-ar-pista {
+  position: absolute; z-index: 2; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 60px); transform: translateX(-50%); width: min(86vw, 380px); margin: 0;
+  padding: 10px 14px; border-radius: 14px; text-align: center; font-size: .88rem; line-height: 1.35;
+  background: #0a1434d9; border: 1px solid var(--panel-borde); box-shadow: 0 10px 26px #000a; pointer-events: none;
+}
+
+/* El mando dentro de la capa: compacto abajo; en AR, semitransparente para no tapar la cámara */
+.capa-ar-mando {
+  flex: none; height: min(54dvh, 480px); display: flex; flex-direction: column;
+  padding: 0 6px calc(var(--sab) + 6px);
+}
+.capa-ar-mando .mando { flex: 1 1 auto; min-height: 0; }
+.capa-ar.en-xr .capa-ar-mando .mando { background: #0b1639b8; box-shadow: 0 -6px 24px #0006; }
+/* Mando minimizado: solo DETENER, para ver la excavadora en grande */
+.capa-ar.mando-min .capa-ar-mando { height: auto; }
+.capa-ar.mando-min .capa-ar-mando .mando { display: block; flex: none; padding: 8px; }
+.capa-ar.mando-min .capa-ar-mando .mando > :not(.pad-centro) { display: none !important; }
+.capa-ar.mando-min .capa-ar-mando .pad-centro { margin-top: 0; }
+.capa-ar.mando-min .capa-ar-mando .fila-centro { display: none; }
+.capa-ar-mando-btn[aria-pressed="false"] { border-color: var(--acento); color: var(--acento); }
+.capa-ar.en-xr .capa-ar-mando .pad { background: #0a143470; }
+.mando-modos button:disabled { opacity: .35; cursor: not-allowed; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .capa-ar-mando { height: 62dvh; }
+  .capa-ar-barra { gap: 4px; }
+  .capa-ar-btn { min-height: 34px; padding: 4px 9px; }
+  .capa-ar-pista { top: calc(env(safe-area-inset-top, 0px) + 50px); }
+}
+@media (min-width: 900px) and (min-height: 700px) { .capa-ar-mando { height: min(46dvh, 460px); width: min(1100px, 100%); margin: 0 auto; } }
+@media (max-width: 559.98px) { .capa-ar-recolocar span, .capa-ar-mando-btn span { display: none; } .capa-ar-btn { padding: 6px 10px; } }
+@media (max-width: 380px) { .capa-ar-salir span, .btn-ar span { display: none; } }
