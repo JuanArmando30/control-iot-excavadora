@@ -15,6 +15,9 @@
  *     el sujeto de la anterior ("gira la cabina a la izquierda y luego a la derecha").
  *  4. Correcciones ("no, mejor a la izquierda"), repeticiones ("avanza dos
  *     veces") y negaciones ("no avances" no hace nada).
+ *  5. Duraciones: "avanza 3 segundos", "gira la cabina medio segundo",
+ *     "retrocede 2 segundos y medio" (tope CONFIG.voz.maxSegundos). La página
+ *     mantiene ese movimiento ese tiempo y luego envía DETENER.
  *
  * Seguridad: las palabras de paro ("alto", "detente", "frena"...) se comparan
  * EXACTAS (nunca por parecido) y ganan siempre sobre cualquier otra orden.
@@ -62,7 +65,15 @@ const RX_REPETIR = /^(otra vez|otra|de nuevo|repite|repitelo|repetir|igual|lo mi
 const RX_CORRECCION = /\b(mejor|perdon|digo|corrijo)\b/g;
 const RX_SEPARADOR = /\b(?:y luego|y despues|y entonces|y ahora|luego|despues|entonces|tambien|ademas|y)\b/;
 
-const NUMEROS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5 };
+const NUMEROS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8,
+  nueve: 9, diez: 10, medio: 0.5, media: 0.5 };
+const SEGUNDOS = new Set(["segundo", "segundos", "seg", "segs", "sec"]);
+/** "3", "2d5" (2.5: el punto decimal se marca con «d» al normalizar) o una palabra de NUMEROS. */
+function numero(p) {
+  if (p == null) return null;
+  if (p in NUMEROS) return NUMEROS[p];
+  return /^\d+(d\d+)?$/.test(p) ? Number(p.replace("d", ".")) : null;
+}
 /** Conceptos que son una ACCIÓN: "no" delante de ellos la niega ("no avances", "no prendas la luz"). */
 const ACCIONES = new Set(["adelante", "atras", "giro", "subir", "bajar", "encender"]);
 
@@ -124,6 +135,7 @@ export const FRASES_EJEMPLO = [
 export function normalizar(t) {
   return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/\bpa'?\s?(tras|atras)\b/g, "patras").replace(/\bpa'?\s?(delante|adelante)\b/g, "padelante")
+    .replace(/(\d)[.,](\d)/g, "$1d$2")                                // 2.5 → 2d5 (lo lee numero())
     .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
@@ -146,7 +158,7 @@ function unirPartidas(palabras) {
   return out;
 }
 
-/** Convierte una parte de la frase en {codigo, veces} o null. */
+/** Convierte una parte de la frase en {codigo, veces, ms} o null (ms = duración pedida, 0 = normal). */
 function resolverParte(texto, ctx) {
   let palabras = unirPartidas(texto.split(" ").filter(Boolean));
   if (!palabras.length) return { vacia: true };
@@ -156,12 +168,18 @@ function resolverParte(texto, ctx) {
     palabras = palabras.slice(1);                       // "no, a la izquierda" → corrección
   }
 
-  let veces = 1;
+  let veces = 1, ms = 0;
   const pos = new Map();
   palabras.forEach((p, i) => {
     if ((p === "veces" || p === "vez") && i > 0) {
-      const n = NUMEROS[palabras[i - 1]] ?? Number(palabras[i - 1]);
-      if (n >= 1) veces = Math.min(n, A.maxPasos);
+      const n = numero(palabras[i - 1]);
+      if (n >= 1) veces = Math.min(Math.floor(n), A.maxPasos);
+      return;
+    }
+    if (SEGUNDOS.has(p)) {                                // "3 segundos", "medio segundo", "un segundo y medio"
+      let s = numero(palabras[i - 1]) ?? (p.endsWith("s") ? null : 1);
+      if (s != null && palabras[i + 1] === "medio") s += 0.5;
+      if (s > 0) ms = Math.round(Math.min(Math.max(s, 0.3), A.maxSegundos) * 1000);
       return;
     }
     const c = concepto(p);
@@ -171,9 +189,10 @@ function resolverParte(texto, ctx) {
   if (!pos.size) return null;
 
   // Accesorios: el sustantivo manda sobre el verbo ("prende la luz" es LUZ, no encender).
-  if (tiene("luz")) return { codigo: A.luz, veces };
-  if (tiene("sonido")) return { codigo: A.sonido, veces };
-  if (tiene("encender")) return { codigo: A.encender, veces };
+  // Los accesorios no tienen duración (son interruptores o un pitido).
+  if (tiene("luz")) return { codigo: A.luz, veces, ms: 0 };
+  if (tiene("sonido")) return { codigo: A.sonido, veces, ms: 0 };
+  if (tiene("encender")) return { codigo: A.encender, veces, ms: 0 };
 
   const derechaLado = tiene("derecho") && tiene("lado");
   const izq = tiene("izquierda"), der = tiene("derecha") || derechaLado;
@@ -190,24 +209,25 @@ function resolverParte(texto, ctx) {
   ctx.sujeto = sujeto || "vehiculo";
 
   if (sujeto === "pala") {
-    if (lateral) return { codigo: lateral === "izq" ? B.izquierda : B.derecha, veces };
-    if (vertical) return { codigo: vertical === "sube" ? B.arriba : B.abajo, veces };
+    if (lateral) return { codigo: lateral === "izq" ? B.izquierda : B.derecha, veces, ms };
+    if (vertical) return { codigo: vertical === "sube" ? B.arriba : B.abajo, veces, ms };
     return null;                                                     // "mueve la cabina" sin dirección
   }
   if (sujeto === "brazo") {
-    if (vertical) return { codigo: vertical === "sube" ? B.arriba : B.abajo, veces };
+    if (vertical) return { codigo: vertical === "sube" ? B.arriba : B.abajo, veces, ms };
     return null;
   }
-  if (lateral) return { codigo: lateral === "izq" ? D.izquierda : D.derecha, veces };
-  if (avance) return { codigo: avance === "atras" ? D.abajo : D.arriba, veces };
+  if (lateral) return { codigo: lateral === "izq" ? D.izquierda : D.derecha, veces, ms };
+  if (avance) return { codigo: avance === "atras" ? D.abajo : D.arriba, veces, ms };
   return null;
 }
 
 /**
  * @returns {{tipo:"stop"|"cancelar"|"demo"|"repetir"}
- *   | {tipo:"secuencia", pasos:number[], partes:{texto:string, codigo:number|null, veces?:number, negada?:boolean}[]}
+ *   | {tipo:"secuencia", pasos:number[], duraciones:number[], partes:{texto:string, codigo:number|null, veces?:number, negada?:boolean}[]}
  *   | null}
- *   `pasos` ya viene expandido (repeticiones) y limitado a CONFIG.voz.maxPasos.
+ *   `pasos` ya viene expandido (repeticiones) y limitado a CONFIG.voz.maxPasos; `duraciones[k]` es
+ *   la duración pedida para `pasos[k]` en ms (0 = la normal de la ESP32).
  */
 export function interpretar(texto) {
   let t = normalizar(texto);
@@ -225,15 +245,21 @@ export function interpretar(texto) {
     if (resto) t = resto;
   }
 
+  // "2 segundos y medio": el "y" no separa órdenes aquí.
+  t = t.replace(/\b(segundos?) y medio\b/g, "$1 medio");
+
   const ctx = { sujeto: null };
   const partes = [];
   const pasos = [];
+  const duraciones = [];
   for (const trozo of t.split(RX_SEPARADOR).map((s) => s.trim()).filter(Boolean)) {
     const r = resolverParte(trozo, ctx);
     if (r?.vacia) continue;
     partes.push({ texto: trozo, codigo: r?.codigo ?? null, veces: r?.veces, negada: !!r?.negada });
-    if (r?.codigo != null) for (let i = 0; i < r.veces && pasos.length < A.maxPasos; i++) pasos.push(r.codigo);
+    if (r?.codigo != null) {
+      for (let i = 0; i < r.veces && pasos.length < A.maxPasos; i++) { pasos.push(r.codigo); duraciones.push(r.ms || 0); }
+    }
   }
   if (!partes.length) return null;
-  return { tipo: "secuencia", pasos, partes };
+  return { tipo: "secuencia", pasos, duraciones, partes };
 }

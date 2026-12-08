@@ -161,6 +161,7 @@ export const CONFIG = Object.freeze({
     luz: 10, sonido: 11, encender: 12,
     pasoMs: 1200,      // pausa entre órdenes de una misma frase ("avanza y luego gira")
     maxPasos: 6,       // tope de órdenes por frase (incluye repeticiones: "avanza tres veces")
+    maxSegundos: 10,   // tope de una duración dicha ("avanza 5 segundos"), igual que la voz con IA
   }),
 
   /**
@@ -173,7 +174,7 @@ export const CONFIG = Object.freeze({
     palabrasClave: ["excavadora"],   // en minúsculas y sin acentos; se aceptan parecidas («escavadora»)
     esperaOrdenMs: 8000,             // tras decir solo la palabra clave, tiempo para decir la orden
     timeoutMs: 25000,                // la IA puede tardar (modelo principal + respaldo)
-    renovarMs: 2500,                 // un paso con duración se reenvía (la ESP32 corta cada orden a los 3 s)
+    renovarMs: 2000,                 // un paso con duración se reenvía (la ESP32 corta cada orden a los 3 s; margen para la red)
   }),
 
   /**

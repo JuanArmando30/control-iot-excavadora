@@ -318,7 +318,7 @@ function detenerMovimiento(origen) {
 async function detenerTodo(origen = O.boton) {
   vibrar(40);
   soltarMantenido();              // evita que soltar el joystick envíe un segundo DETENER
-  cancelarSecuenciaVoz("cancelada con DETENER");
+  cancelarSecuenciaVoz("cancelada con DETENER", { parar: false });   // el DETENER se envía abajo
   for (const j of Object.values(joysticks)) j.soltar();
   giroscopio.pausar("Pausado por DETENER. Toca «Activar» para seguir.");
   tactil.cancelar();
@@ -415,14 +415,24 @@ function pintarVoz(texto, tipo = "") {
   r.className = "voz-res " + tipo;
 }
 
-/** Secuencia de voz en curso: cambiar `id` la cancela (DETENER, otra frase o cambio de modo). */
-const vozSecuencia = { id: 0, ultima: [], plan: "" };
+/**
+ * Secuencia de voz en curso: cambiar `id` la cancela (DETENER, otra frase o cambio de modo).
+ * `temporizado`: origen del paso con duración que se está sosteniendo ("avanza 3 segundos"), o null.
+ */
+const vozSecuencia = { id: 0, ultima: [], ultimasDuraciones: [], plan: "", temporizado: null };
 
-/** Corta la secuencia de voz en curso (si hay) y lo dice en pantalla. */
-function cancelarSecuenciaVoz(motivo) {
+/**
+ * Corta la secuencia de voz en curso (si hay) y lo dice en pantalla. Si cortó un paso con duración,
+ * envía DETENER (`parar`), para que el movimiento no siga: quien ya envía su propio DETENER o arranca
+ * otro movimiento enseguida pasa `parar: false`.
+ */
+function cancelarSecuenciaVoz(motivo, { parar = true } = {}) {
   if (vozSecuencia.plan) pintarVoz(`${vozSecuencia.plan} · ${motivo}.`, "no");
+  const temporizado = vozSecuencia.temporizado;
+  vozSecuencia.temporizado = null;
   vozSecuencia.plan = "";
   vozSecuencia.id++;
+  if (temporizado && parar && puedeControlar()) detenerMovimiento(temporizado);
   const ia = $("vozIA");
   if (ia.classList.contains("pensando")) { ia.classList.remove("pensando"); pintarIA(`🤖 Orden ${motivo}.`); }
 }
@@ -516,11 +526,10 @@ async function ejecutarConIA(orden) {
   const faltan = pasos.filter((c) => !catalogo.esActivo(c));
   if (faltan.length) { pintarVoz(`No disponible en el catálogo: ${[...new Set(faltan)].map(nombreCodigo).join(", ")}.`, "no"); return; }
   if (!puedeMover()) { pintarVoz("Control bloqueado: " + motivoBloqueo(), "no"); return; }
-  const plan = r.pasos.map((p) => nombreCodigo(p.codigo) + (p.segundos ? ` ${segundosTxt(p.segundos)}` : "")).join(" → ");
+  const duraciones = r.pasos.map((p) => (p.segundos ? Math.round(p.segundos * 1000) : 0));
   vozSecuencia.ultima = pasos;
-  await ejecutarSecuencia(pasos, plan, "", {
-    origen: O.vozIA, duraciones: r.pasos.map((p) => (p.segundos ? Math.round(p.segundos * 1000) : 0)),
-  });
+  vozSecuencia.ultimasDuraciones = duraciones;
+  await ejecutarSecuencia(pasos, textoPlan(pasos, duraciones), "", { origen: O.vozIA, duraciones });
 }
 
 async function iniciarDemoPorVoz() {
@@ -545,9 +554,11 @@ async function ejecutarLocal(opciones) {
   if (i.tipo === "demo") { await iniciarDemoPorVoz(); return; }
 
   let pasos = i.pasos || [];
+  let duraciones = i.duraciones || [];
   if (i.tipo === "repetir") {
     if (!vozSecuencia.ultima.length) { pintarVoz("No hay una orden anterior para repetir.", "no"); return; }
     pasos = vozSecuencia.ultima;
+    duraciones = vozSecuencia.ultimasDuraciones;
   }
   if (!pasos.length) {
     const negada = i.partes?.some((p) => p.negada);
@@ -561,46 +572,69 @@ async function ejecutarLocal(opciones) {
   if (!puedeMover()) { pintarVoz("Control bloqueado: " + motivoBloqueo(), "no"); return; }
 
   const ignorado = i.partes?.filter((p) => p.codigo == null && !p.negada).map((p) => `«${p.texto}»`) || [];
-  const plan = pasos.map(nombreCodigo).join(" → ");
   const nota = ignorado.length ? ` (no entendí ${ignorado.join(", ")})` : "";
   vozSecuencia.ultima = pasos;
-  await ejecutarSecuencia(pasos, plan, nota);
+  vozSecuencia.ultimasDuraciones = duraciones;
+  await ejecutarSecuencia(pasos, textoPlan(pasos, duraciones), nota, { duraciones });
 }
+
+/** "Avanzar 3 s → Luz": nombre de cada paso y su duración, si la tiene. */
+const textoPlan = (pasos, duraciones = []) =>
+  pasos.map((c, k) => nombreCodigo(c) + (duraciones[k] ? ` ${segundosTxt(duraciones[k] / 1000)}` : "")).join(" → ");
 
 /**
  * @param {{origen?:string, duraciones?:number[]}} [op] duraciones (ms, 0 = normal): el paso se reenvía cada
- *   `renovarMs` (la ESP32 corta cada orden a los 3 s) y, si sigue un accesorio o es el último, se envía DETENER.
+ *   `renovarMs` (la ESP32 corta cada orden a los 3 s) y, al cumplirse el tiempo, se envía DETENER salvo que
+ *   el siguiente paso sea otro movimiento (ese lo reemplaza sin frenar). Si el paso se corta antes (otra
+ *   frase, bloqueo o error de red), también se envía DETENER: un paso con duración nunca queda andando.
  */
 async function ejecutarSecuencia(pasos, plan, nota, { origen = O.voz, duraciones = [] } = {}) {
-  const id = ++vozSecuencia.id;
+  // Una frase nueva reemplaza a la anterior; si esta empieza con un accesorio, primero frena lo que hubiera.
+  cancelarSecuenciaVoz("cancelada por una orden nueva", { parar: ACCESORIOS.has(pasos[0]) || !pasos.length });
+  const id = vozSecuencia.id;
   vozSecuencia.plan = plan;
+  /** Termina la secuencia antes de tiempo: avisa y, si había un paso con duración en curso, lo frena. */
+  const cortar = (texto) => {
+    vozSecuencia.plan = "";
+    pintarVoz(`${plan} · ${texto}`, "no");
+    if (vozSecuencia.temporizado && puedeControlar()) detenerMovimiento(origen);
+    vozSecuencia.temporizado = null;
+  };
   for (let k = 0; k < pasos.length; k++) {
     if (id !== vozSecuencia.id) return;                                // cancelada
-    if (!puedeMover()) { vozSecuencia.plan = ""; pintarVoz(`${plan} · detenido: ${motivoBloqueo()}`, "no"); return; }
+    if (!puedeMover()) { cortar(`detenido: ${motivoBloqueo()}`); return; }
+    const ms = duraciones[k] || 0;
     const avance = pasos.length > 1 ? ` (${k + 1}/${pasos.length})` : "";
-    pintarVoz(`${plan}${avance} · enviando ${nombreCodigo(pasos[k])}…${nota}`, "ok");
+    const durante = ms ? ` durante ${segundosTxt(ms / 1000)}` : "";
+    pintarVoz(`${plan}${avance} · ${nombreCodigo(pasos[k])}${durante}…${nota}`, "ok");
     const r = await enviar(pasos[k], origen);
     if (id !== vozSecuencia.id) return;
-    if (!r?.ok) { vozSecuencia.plan = ""; pintarVoz(`${plan} · no se pudo enviar ${nombreCodigo(pasos[k])}.`, "no"); return; }
-    const ms = duraciones[k] || 0;
+    if (!r?.ok) { cortar(`no se pudo enviar ${nombreCodigo(pasos[k])}.`); return; }
     if (ms > 0) {
-      for (let resta = ms; resta > 0;) {
-        const t = Math.min(resta, CONFIG.vozIA.renovarMs);
-        await espera(t);
-        resta -= t;
+      vozSecuencia.temporizado = origen;
+      const fin = performance.now() + ms;
+      // Se mide contra el reloj (no se suman esperas): la latencia de la red no alarga el paso.
+      for (let resta = ms; resta > 0; resta = fin - performance.now()) {
+        await espera(Math.min(resta, CONFIG.vozIA.renovarMs));
         if (id !== vozSecuencia.id) return;
-        if (resta <= 0) break;
-        if (!puedeMover()) { vozSecuencia.plan = ""; pintarVoz(`${plan} · detenido: ${motivoBloqueo()}`, "no"); return; }
+        if (fin - performance.now() <= 30) break;
+        if (!puedeMover()) { cortar(`detenido: ${motivoBloqueo()}`); return; }
         const otra = await enviar(pasos[k], origen);
         if (id !== vozSecuencia.id) return;
-        if (!otra?.ok) { vozSecuencia.plan = ""; pintarVoz(`${plan} · no se pudo continuar ${nombreCodigo(pasos[k])}.`, "no"); return; }
+        if (!otra?.ok) { cortar(`no se pudo continuar ${nombreCodigo(pasos[k])}.`); return; }
       }
       const siguiente = pasos[k + 1];
-      if (siguiente == null || ACCESORIOS.has(siguiente)) await detenerMovimiento(origen);
-      if (id !== vozSecuencia.id) return;
+      const reemplaza = siguiente != null && !ACCESORIOS.has(siguiente);
+      if (!reemplaza) {
+        vozSecuencia.temporizado = null;
+        const det = await detenerMovimiento(origen);
+        if (id !== vozSecuencia.id) return;
+        if (!det?.ok) { cortar(`no se pudo enviar DETENER: ${det?.mensaje || "error de red"}. Di «alto» o usa el botón DETENER.`); return; }
+      }
     } else if (k < pasos.length - 1) await espera(CONFIG.voz.pasoMs);
   }
   if (id !== vozSecuencia.id) return;
+  vozSecuencia.temporizado = null;
   vozSecuencia.plan = "";
   pintarVoz(`${plan} · registrado por la API ✓${nota}`, "ok");
 }
@@ -725,7 +759,7 @@ async function iniciarDemoElegida(d) {
   for (const j of Object.values(joysticks)) j.soltar();
   giroscopio.pausar("Pausado: DEMO en ejecución.");
   gestos.bloquear();
-  cancelarSecuenciaVoz("cancelada: inicia una DEMO");
+  cancelarSecuenciaVoz("cancelada: inicia una DEMO", { parar: false });   // la DEMO toma el control
   try {
     const r = await demo.iniciar(d.id_demo);
     demoPreferida.guardar(V, d.id_demo);                     // la próxima vez aparece preseleccionada
