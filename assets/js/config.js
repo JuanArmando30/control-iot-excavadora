@@ -204,8 +204,8 @@ export const CONFIG = Object.freeze({
    */
   ar: Object.freeze({
     libreria: "https://cdn.jsdelivr.net/npm/three@0.187.0/+esm",
-    /** Qué mueven GIRAR_PALA_IZQ/DER en el modelo: "cuchara" (la pala se recoge o se abre) o "torre" (gira la cabina). */
-    giroPala: "cuchara",
+    /** Qué mueven GIRAR_PALA_IZQ/DER en el modelo: "torre" (gira la cabina, como el carrito físico) o "cuchara" (la pala se recoge o se abre). */
+    giroPala: "torre",
     movimientoMs: 3000,             // la ESP32 corta cada orden individual a los 3 s (sin DETENER)
     escalas: Object.freeze([1, 2, 4]),   // botón «Tamaño»: 1 = ~45 cm de largo, como la excavadora real
   }),

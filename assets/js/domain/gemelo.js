@@ -27,7 +27,10 @@ const TOPE_PASO_MS = 10000;
 
 export const ETIQUETA_ACCION = Object.freeze({
   avanzar: "Avanzando", retroceder: "Retrocediendo", izquierda: "Girando a la izquierda", derecha: "Girando a la derecha",
-  subir: "Subiendo el brazo", bajar: "Bajando el brazo", palaIzq: "Pala a la izquierda", palaDer: "Pala a la derecha",
+  subir: "Subiendo el brazo", bajar: "Bajando el brazo",
+  ...(CONFIG.ar.giroPala === "torre"
+    ? { palaIzq: "Girando la cabina a la izquierda", palaDer: "Girando la cabina a la derecha" }
+    : { palaIzq: "Pala a la izquierda", palaDer: "Pala a la derecha" }),
 });
 
 export class Gemelo extends EventTarget {
