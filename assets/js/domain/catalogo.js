@@ -50,10 +50,14 @@ export class Catalogo {
     return this.lista.filter((c) => c.activo && !excluidos.has(c.codigo) && (!det || c.codigo !== det.codigo));
   }
 
-  /** Nombre legible: "GIRAR_PALA_IZQ" → "Girar pala izq". */
+  /**
+   * Nombre legible: "GIRAR_PALA_IZQ" → "Girar cabina izq". El carrito físico gira la cabina con
+   * esas órdenes (CONFIG.ar.giroPala = "torre"), así que en pantalla se dice «cabina».
+   */
   static etiqueta(comando) {
     if (!comando) return "—";
-    const t = comando.nombre.replace(/[_-]+/g, " ").toLowerCase();
+    let t = comando.nombre.replace(/[_-]+/g, " ").toLowerCase();
+    if (CONFIG.ar.giroPala === "torre") t = t.replace(/\bpala\b/g, "cabina");
     return t.charAt(0).toUpperCase() + t.slice(1);
   }
 

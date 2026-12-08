@@ -14,7 +14,7 @@
  *   inclinación es exagerada (teléfono soltado o volteado); en ese caso no
  *   vuelve a conducir hasta que el teléfono regrese a la postura neutral.
  * - GESTOS (domain/interprete-telefono.js): mover el teléfono de golpe arriba /
- *   abajo = brazo, a la izquierda / derecha = pala. Mientras hay un movimiento brusco la inclinación
+ *   abajo = brazo, a la izquierda / derecha = cabina. Mientras hay un movimiento brusco la inclinación
  *   no cambia la conducción, y los gestos solo cuentan con el teléfono nivelado
  *   (una orden a la vez). Luz, sonido, encendido y DETENER son botones.
  */
@@ -128,7 +128,7 @@ export class Giroscopio {
     this.vigia = setInterval(() => this._vigilar(), 250);
     this.base.classList.add("activo");
     this.cb.onCambio(true);
-    this.cb.onEstado("Sostén el teléfono cómodo: inclínalo para conducir; muévelo de golpe arriba/abajo (brazo) o a los lados (pala).");
+    this.cb.onEstado("Sostén el teléfono cómodo: inclínalo para conducir; muévelo de golpe arriba/abajo (brazo) o a los lados (cabina).");
     return true;
   }
 
@@ -160,7 +160,7 @@ export class Giroscopio {
     if (!this.activo) return;
     if (!this.recibioMov && !this.avisoSinMov && this.recibio && performance.now() - this.desde > SIN_MOVIMIENTO_MS) {
       this.avisoSinMov = true;
-      this.cb.onEstado("Este navegador no envía el sensor de movimiento: brazo y pala por gestos no funcionarán (conducir sí).", "aviso");
+      this.cb.onEstado("Este navegador no envía el sensor de movimiento: brazo y cabina por gestos no funcionarán (conducir sí).", "aviso");
     }
     if (performance.now() - this.ultimo > SIN_DATOS_MS) {
       if (this.dir) this._cambiar(null);
@@ -225,10 +225,10 @@ export class Giroscopio {
     });
   }
 
-  /** Gesto reconocido: brazo y pala solo con el teléfono nivelado (sin conducir). */
+  /** Gesto reconocido: brazo y cabina solo con el teléfono nivelado (sin conducir). */
   _gesto(g) {
     if (!this.activo || !this.habilitado || this.trabado) return;
-    if (this.dir) { this.cb.onEstado("Para mover brazo o pala, primero nivela el teléfono (deja de conducir).", "aviso"); return; }
+    if (this.dir) { this.cb.onEstado("Para mover el brazo o la cabina, primero nivela el teléfono (deja de conducir).", "aviso"); return; }
     if (g.tipo === "pala") this.trasPala = performance.now();   // si el empujón lo dejó inclinado, conducir espera su regreso
     this.cb.onGesto?.(g);
   }

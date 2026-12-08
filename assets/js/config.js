@@ -151,8 +151,8 @@ export const CONFIG = Object.freeze({
   direcciones: Object.freeze({ arriba: 1, abajo: 2, izquierda: 3, derecha: 4 }),
 
   /**
-   * Mando derecho (brazo y pala): mismo criterio que `direcciones`.
-   * arriba/abajo = subir/bajar brazo · izquierda/derecha = girar pala.
+   * Mando derecho (brazo y cabina): mismo criterio que `direcciones`.
+   * arriba/abajo = subir/bajar brazo · izquierda/derecha = girar la cabina (GIRAR_PALA_IZQ/DER).
    */
   brazo: Object.freeze({ arriba: 5, abajo: 6, izquierda: 7, derecha: 8 }),
 
@@ -257,7 +257,7 @@ export const CONFIG = Object.freeze({
    */
   etiquetasCortas: Object.freeze({
     2: "Atrás", 3: "Izquierda", 4: "Derecha",
-    5: "Subir", 6: "Bajar", 7: "Pala izq.", 8: "Pala der.",
+    5: "Subir", 6: "Bajar", 7: "Cabina izq.", 8: "Cabina der.",
     12: "On / Off",
   }),
 });

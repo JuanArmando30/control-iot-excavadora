@@ -95,7 +95,7 @@ function categoria(a) {
   if (a.demo) return { cat: "demo", txt: `DEMO${a.demo.nombre ? ` «${a.demo.nombre}»` : ""} · paso ${a.demo.orden ?? "?"}${a.demo.total ? ` de ${a.demo.total}` : ""}` };
   if ((a.comando || "").toUpperCase() === CONFIG.nombreDetener) return { cat: "paro", txt: "Paro" };
   if (Object.values(CONFIG.direcciones).includes(a.codigo)) return { cat: "conduccion", txt: "Conducción" };
-  if (Object.values(CONFIG.brazo).includes(a.codigo)) return { cat: "brazo", txt: "Brazo y pala" };
+  if (Object.values(CONFIG.brazo).includes(a.codigo)) return { cat: "brazo", txt: "Brazo y cabina" };
   if (CONFIG.interruptores[a.codigo]) return { cat: "accesorio", txt: "Accesorio" };
   return { cat: "otro", txt: "Comando" };
 }

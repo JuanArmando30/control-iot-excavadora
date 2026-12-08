@@ -12,7 +12,7 @@ const ICONO_DIR = { arriba: "i-up", abajo: "i-down", izquierda: "i-left", derech
 const ICONO_EJE = { conduccion: "i-gamepad", brazo: "i-arm" };
 const SIN_COMANDO = {
   conduccion: { arriba: "avanzar", abajo: "retroceder", izquierda: "girar a la izquierda", derecha: "girar a la derecha" },
-  brazo: { arriba: "subir el brazo", abajo: "bajar el brazo", izquierda: "girar la pala a la izquierda", derecha: "girar la pala a la derecha" },
+  brazo: { arriba: "subir el brazo", abajo: "bajar el brazo", izquierda: "girar la cabina a la izquierda", derecha: "girar la cabina a la derecha" },
 };
 const DURACION_FLASH = 1300;
 

@@ -7,7 +7,7 @@
  * un control de 4 direcciones moviendo el teléfono DE GOLPE (sin girarlo):
  *
  *     · Levantarlo ↑ / bajarlo ↓ de golpe                  → subir / bajar brazo
- *     · Empujarlo de golpe a la izquierda ← / derecha →    → pala izquierda / derecha
+ *     · Empujarlo de golpe a la izquierda ← / derecha →    → cabina izquierda / derecha
  *   Luz, sonido, encendido y DETENER van con botones.
  *
  * Solo usa el ACELERÓMETRO (todos los teléfonos lo tienen; el giroscopio de

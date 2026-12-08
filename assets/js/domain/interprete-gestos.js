@@ -5,7 +5,7 @@
  *
  * Esquema "joystick en el aire" (una mano):
  *   ✊ Puño      → agarra el mando de CONDUCCIÓN; mover la mano ↑ ↓ ← → conduce.
- *   ✌️ Victoria  → agarra el mando de BRAZO Y PALA (↑ ↓ brazo, ← → pala).
+ *   ✌️ Victoria  → agarra el mando de BRAZO Y CABINA (↑ ↓ brazo, ← → cabina).
  *   ✋ Mano abierta, sin mano o gesto dudoso → neutral (la página envía DETENER).
  *   👍 / 🤟 / ☝️ sostenidos → alternan luz / sonido / encendido (una vez;
  *   para repetir hay que abrir la mano antes: "rearme").

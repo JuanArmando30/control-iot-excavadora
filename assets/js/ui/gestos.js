@@ -246,14 +246,14 @@ export class ControlGestos {
     if (clave === this.vista) return;
     this.vista = clave;
     if (r && this.activo && this.trabadoAntes && !r.trabado) {
-      this.cb.onEstado("Listo: ✊ conduce · ✌️ brazo y pala · ✋ detiene.");
+      this.cb.onEstado("Listo: ✊ conduce · ✌️ brazo y cabina · ✋ detiene.");
     }
     this.trabadoAntes = !!r?.trabado;
 
     let txt = "";
     if (r && this.activo) {
       if (r.trabado) txt = "✋ Abre la mano para empezar";
-      else if (r.mando) txt = `${r.mando === "conduccion" ? "✊ Conducción" : "✌️ Brazo y pala"} · ${r.dir ? ETIQUETA[r.mando][r.dir] : "neutral"}`;
+      else if (r.mando) txt = `${r.mando === "conduccion" ? "✊ Conducción" : "✌️ Brazo y cabina"} · ${r.dir ? ETIQUETA[r.mando][r.dir] : "neutral"}`;
       else if (progreso) txt = `Sostén… ${NOMBRE_ACC[progreso.codigo] || ""}`;
       else txt = NOMBRE_FORMA[r.forma] || "Buscando la mano…";
     }
@@ -271,6 +271,6 @@ export class ControlGestos {
 
 const ETIQUETA = {
   conduccion: { arriba: "Avanzar", abajo: "Retroceder", izquierda: "Girar izq.", derecha: "Girar der." },
-  brazo: { arriba: "Subir brazo", abajo: "Bajar brazo", izquierda: "Pala izq.", derecha: "Pala der." },
+  brazo: { arriba: "Subir brazo", abajo: "Bajar brazo", izquierda: "Cabina izq.", derecha: "Cabina der." },
 };
 const NOMBRE_ACC = { 10: "Luz", 11: "Sonido", 12: "Encender/Apagar" };

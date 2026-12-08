@@ -1,6 +1,6 @@
 /**
  * Página de CONTROL: mando horizontal con dos controles (conducción a la
- * izquierda, brazo y pala a la derecha), bloque central (luz, sonido,
+ * izquierda, brazo y cabina a la derecha), bloque central (luz, sonido,
  * encendido y DETENER), seis modos de manejo (Pulso, Joystick, Voz,
  * Giroscopio, IA con gestos de la mano y Táctil) y panel
  * de conectividad, todo en una sola pantalla.
@@ -78,14 +78,14 @@ const puedeControlar = () => (RESERVA ? reservaViva : claveStore.puedeControlar(
 const pedirAcceso = (op) => (RESERVA ? terminarInvitado("Tu reserva terminó.") : abrirDialogoClave(op));
 const MODOS = ["pulso", "joystick", "voz", "giro", "ia", "tactil"];
 const AYUDA = {
-  pulso: "Pulso: cada toque envía una orden. Izquierda: conducción · derecha: brazo y pala.",
+  pulso: "Pulso: cada toque envía una orden. Izquierda: conducción · derecha: brazo y cabina.",
   joystick: "Joystick: arrastra una perilla (una a la vez); al soltar vuelve al centro y se envía DETENER.",
   voz: "Voz: di «Excavadora» y luego lo que quieras (la IA lo entiende: «excavadora, haz lo contrario de reversa»). Sin la palabra clave se usan órdenes directas («avanza y luego gira»). «Alto» detiene al instante.",
-  giro: "Giroscopio: inclina despacio para conducir; con el teléfono nivelado, muévelo de golpe hacia arriba o abajo (brazo) o hacia la izquierda o derecha (pala); también puedes deslizar el dedo sobre el teléfono dibujado para la pala. Luz, sonido, encendido y DETENER con sus botones. «Gestos» muestra la guía.",
-  tactil: "Táctil: desliza el dedo (o arrastra con el mouse) en línea recta; cada deslizamiento envía una orden. Brazo, pala y accesorios con botones.",
-  ia: "IA: ✊ puño y mueve la mano para conducir, ✌️ victoria para brazo y pala, 👍 🤟 ☝️ sostenidos para luz, sonido y encendido. ✋ mano abierta = DETENER.",
+  giro: "Giroscopio: inclina despacio para conducir; con el teléfono nivelado, muévelo de golpe hacia arriba o abajo (brazo) o hacia la izquierda o derecha (girar la cabina); también puedes deslizar el dedo sobre el teléfono dibujado para girar la cabina. Luz, sonido, encendido y DETENER con sus botones. «Gestos» muestra la guía.",
+  tactil: "Táctil: desliza el dedo (o arrastra con el mouse) en línea recta; cada deslizamiento envía una orden. Brazo, cabina y accesorios con botones.",
+  ia: "IA: ✊ puño y mueve la mano para conducir, ✌️ victoria para brazo y cabina, 👍 🤟 ☝️ sostenidos para luz, sonido y encendido. ✋ mano abierta = DETENER.",
 };
-const NOMBRE_MANDO = { conduccion: "Conducción", brazo: "Brazo y pala" };
+const NOMBRE_MANDO = { conduccion: "Conducción", brazo: "Brazo y cabina" };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ------------------------------ Estado ------------------------------ */
@@ -146,10 +146,10 @@ $("btnGiro").addEventListener("click", () => {
 $("btnCentrar").addEventListener("click", () => giroscopio.centrar());
 $("btnGuiaGiro").addEventListener("click", abrirGuiaGiro);
 
-/* Gestos del teléfono (modo Giroscopio): brazo y pala sin botones. */
+/* Gestos del teléfono (modo Giroscopio): brazo y cabina sin botones. */
 async function alGestoTelefono(g) {
   const cmd = catalogo.direccion(g.dir, "brazo");
-  const nombre = cmd ? Catalogo.etiqueta(cmd) : (g.tipo === "brazo" ? `Brazo ${g.dir}` : `Pala ${g.dir}`);
+  const nombre = cmd ? Catalogo.etiqueta(cmd) : (g.tipo === "brazo" ? `Brazo ${g.dir}` : `Cabina ${g.dir}`);
   if (!cmd) { giroEstado(`${nombre}: no está disponible en esta unidad.`, "aviso"); return; }
   if (!puedeMover()) { explicarBloqueo(); return; }
   if (mantener.dir) return;                          // una orden a la vez (no debería pasar: los gestos piden el teléfono nivelado)
@@ -167,7 +167,7 @@ function marcarPala(dir) {
   setTimeout(() => m?.classList.remove("on"), 700);
 }
 
-/* Respaldo táctil: deslizar el dedo (o arrastrar con el mouse) sobre el teléfono dibujado mueve la pala. */
+/* Respaldo táctil: deslizar el dedo (o arrastrar con el mouse) sobre el teléfono dibujado gira la cabina. */
 {
   const zona = $("nivel");
   let ini = null;
@@ -181,10 +181,10 @@ function marcarPala(dir) {
     const dx = e.clientX - ini.x, dy = e.clientY - ini.y;
     ini = null;
     if (Math.abs(dx) < 40 || Math.abs(dx) < 1.5 * Math.abs(dy)) {
-      giroEstado("Para mover la pala, desliza a la izquierda o a la derecha sobre el teléfono.", "aviso");
+      giroEstado("Para girar la cabina, desliza a la izquierda o a la derecha sobre el teléfono.", "aviso");
       return;
     }
-    if (giroscopio.dir || mantener.dir) { giroEstado("Para mover la pala, primero nivela el teléfono (deja de conducir).", "aviso"); return; }
+    if (giroscopio.dir || mantener.dir) { giroEstado("Para girar la cabina, primero nivela el teléfono (deja de conducir).", "aviso"); return; }
     alGestoTelefono({ tipo: "pala", dir: dx < 0 ? "izquierda" : "derecha" });
   });
   zona.addEventListener("pointercancel", () => { ini = null; });
@@ -194,7 +194,7 @@ function marcarPala(dir) {
 const GUIA_GIRO = [
   ["📱", "Conducir", "Inclina el teléfono despacio: lejos de ti avanza, hacia ti retrocede, a los lados gira. Vuelve a la postura neutral para detener."],
   ["↕️", "Brazo", "Con el teléfono nivelado, levántalo de golpe (sube) o bájalo de golpe (baja). Un golpe = una orden."],
-  ["↔️", "Pala", "Con el teléfono nivelado, empújalo de golpe hacia la izquierda o la derecha, sin girarlo (como deslizarlo unos 10 cm en el aire), y regrésalo con calma. Un empujón = una orden. También puedes deslizar el dedo a la izquierda o derecha sobre el teléfono dibujado."],
+  ["↔️", "Cabina", "Con el teléfono nivelado, empújalo de golpe hacia la izquierda o la derecha, sin girarlo (como deslizarlo unos 10 cm en el aire), y regrésalo con calma. Un empujón = una orden. También puedes deslizar el dedo a la izquierda o derecha sobre el teléfono dibujado."],
   ["🎯", "Centrar", "Toma la postura actual como neutral (por ejemplo, si cambias de posición)."],
   ["🔘", "Luz, sonido, encendido y DETENER", "Con sus botones. Inclinar de más o perder el sensor también detiene el carrito."],
 ];
@@ -551,7 +551,7 @@ async function ejecutarLocal(opciones) {
   }
   if (!pasos.length) {
     const negada = i.partes?.some((p) => p.negada);
-    pintarVoz(negada ? "Entendido: no hago nada." : `No entendí «${texto}». Prueba: «gira a la izquierda» o «baja la pala».`, negada ? "ok" : "no");
+    pintarVoz(negada ? "Entendido: no hago nada." : `No entendí «${texto}». Prueba: «gira a la izquierda» o «gira la cabina a la derecha».`, negada ? "ok" : "no");
     return;
   }
 
@@ -1015,7 +1015,7 @@ function setModo(nuevo) {
 for (const b of botonesModo) b.addEventListener("click", () => setModo(b.dataset.modo));
 
 /* ------------------------- Teclado y seguridad ---------------------- */
-/** Flechas y WASD: conducción. IJKL: brazo (I/K) y pala (J/L). */
+/** Flechas y WASD: conducción. IJKL: brazo (I/K) y cabina (J/L). */
 const TECLAS_DIR = {
   arrowup: ["conduccion", "arriba"], w: ["conduccion", "arriba"],
   arrowdown: ["conduccion", "abajo"], s: ["conduccion", "abajo"],

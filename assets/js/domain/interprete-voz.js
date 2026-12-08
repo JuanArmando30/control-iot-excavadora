@@ -6,13 +6,13 @@
  * Cómo entiende "más o menos" lo que se le pide, sin IA ni servicios externos:
  *  1. Normaliza (minúsculas, sin acentos ni signos) y separa en palabras.
  *  2. Cada palabra se busca en un vocabulario amplio de conceptos
- *     (adelante, atrás, izquierda, brazo, pala, luz...). Si no está tal cual,
+ *     (adelante, atrás, izquierda, brazo, cabina, luz...). Si no está tal cual,
  *     se le quitan pronombres pegados ("bájale" → "baja", "levántala" →
  *     "levanta") y, si aún no aparece, se acepta una palabra PARECIDA
  *     (errores del reconocedor: "abanza" → "avanza", "isquierda" → "izquierda").
  *  3. La frase se divide en partes con "y", "luego", "después"... y cada parte
  *     se convierte en un comando. Una parte que solo dice una dirección hereda
- *     el sujeto de la anterior ("gira la pala a la izquierda y luego a la derecha").
+ *     el sujeto de la anterior ("gira la cabina a la izquierda y luego a la derecha").
  *  4. Correcciones ("no, mejor a la izquierda"), repeticiones ("avanza dos
  *     veces") y negaciones ("no avances" no hace nada).
  *
@@ -41,7 +41,8 @@ const VOCAB = {
   subir: ["sube", "subir", "suba", "subas", "levanta", "levantar", "levante", "alza", "alzar", "eleva", "elevar", "arriba"],
   bajar: ["baja", "bajar", "baje", "bajes", "desciende", "descender", "abajo", "agacha", "agachar"],
   brazo: ["brazo", "pluma", "boom"],
-  pala: ["pala", "palas", "bala", "cuchara", "cucharon", "garra", "balde", "cubeta", "bote"],
+  // GIRAR_PALA_IZQ/DER: en el carrito físico giran la cabina (la torre); "pala" se sigue entendiendo.
+  pala: ["cabina", "cabinas", "torre", "torreta", "caseta", "pala", "palas", "bala", "cuchara", "cucharon", "garra", "balde", "cubeta", "bote"],
   luz: ["luz", "luces", "faro", "faros", "lampara", "lamparas", "foco", "focos", "ilumina", "iluminar", "alumbra",
     "alumbrar"],
   sonido: ["sonido", "claxon", "clacson", "bocina", "pito", "pita", "pitar", "suena", "sonar", "toca", "tocar",
@@ -115,8 +116,8 @@ function concepto(p) {
 
 /* ------------------------------ Público ------------------------------- */
 export const FRASES_EJEMPLO = [
-  "avanza", "regresa", "voltea a la izquierda", "dale a la derecha", "sube el brazo", "bájale a la pala",
-  "gira la pala a la izquierda", "prende la luz", "toca el claxon", "enciende el motor",
+  "avanza", "regresa", "voltea a la izquierda", "dale a la derecha", "sube el brazo", "bájale al brazo",
+  "gira la cabina a la izquierda", "prende la luz", "toca el claxon", "enciende el motor",
   "avanza y luego gira a la derecha", "avanza dos veces", "inicia la demo", "alto",
 ];
 
@@ -182,7 +183,7 @@ function resolverParte(texto, ctx) {
     : tiene("subir") ? "sube" : tiene("bajar") ? "baja" : null;
   const avance = tiene("atras") ? "atras" : (tiene("adelante") || (tiene("derecho") && !derechaLado)) ? "adelante" : null;
 
-  // ¿A qué se refiere? pala, brazo o el vehículo. Una parte sin sujeto ni verbo propio lo hereda.
+  // ¿A qué se refiere? cabina ("pala"), brazo o el vehículo. Una parte sin sujeto ni verbo propio lo hereda.
   let sujeto = tiene("pala") ? "pala" : tiene("brazo") ? "brazo" : null;
   if (!sujeto && !avance && !tiene("giro") && ctx.sujeto && (lateral || vertical)) sujeto = ctx.sujeto;
   if (!sujeto && vertical && !avance) sujeto = "brazo";            // "sube" a secas = subir brazo
@@ -191,7 +192,7 @@ function resolverParte(texto, ctx) {
   if (sujeto === "pala") {
     if (lateral) return { codigo: lateral === "izq" ? B.izquierda : B.derecha, veces };
     if (vertical) return { codigo: vertical === "sube" ? B.arriba : B.abajo, veces };
-    return null;                                                     // "mueve la pala" sin dirección
+    return null;                                                     // "mueve la cabina" sin dirección
   }
   if (sujeto === "brazo") {
     if (vertical) return { codigo: vertical === "sube" ? B.arriba : B.abajo, veces };
