@@ -50,7 +50,7 @@ anteriores siguen funcionando sin ticket. **Se apaga en la Etapa 9** junto con `
 Servicio: `app/services/canal_service.py` (tickets, autorización, revalidación, presencia, reportes).
 Evento nuevo: `reporte_dispositivo` (`accion`: ejecutando / detenido / ignorado).
 
-## 5. Firmware (`Carrito_ESP32/excavadora_iot`)
+## 5. Firmware (`firmware/excavadora_iot`)
 
 | Cambio | Detalle |
 |---|---|
@@ -103,7 +103,7 @@ No se tocó nada más del firmware (Wi-Fi, portal de configuración y pines sigu
 ## 9. Pasos con el ESP32
 
 1. Administración › Inventario › **Dispositivo** en la unidad real → **Generar credencial** → copiarla.
-2. En `Carrito_ESP32/excavadora_iot`: copiar `secretos.ejemplo.h` como `secretos.h` y pegar la credencial
+2. En `firmware/excavadora_iot`: copiar `secretos.ejemplo.h` como `secretos.h` y pegar la credencial
    entre las comillas de `TOKEN_DISPOSITIVO`.
 3. Compilar y subir el firmware. En el monitor serie debe decir «Con credencial de dispositivo».
 4. En Inventario › Dispositivo debe decir **CONECTADO**; en Control, al mover, la línea de estado muestra
