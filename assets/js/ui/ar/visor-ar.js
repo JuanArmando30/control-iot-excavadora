@@ -277,10 +277,19 @@ export class VisorAR {
     const { clientWidth: w, clientHeight: h } = this.ui.escena;
     if (!this.renderer || !w || !h) return;
     this.renderer.setSize(w, h);
-    this.camara.aspect = w / h;
+    // La barra de botones tapa la parte de arriba: se dibuja como si la vista midiera «barra» px más
+    // y se recorta ese extra por abajo; así el centro (la excavadora) baja a la mitad de la zona libre.
+    const barra = h > 104 ? 52 : 0;
+    const alto = h + barra;
+    const aspecto = w / alto;
+    this.camara.aspect = aspecto;
     // En pantallas angostas (teléfono vertical) se abre el ángulo para que quepa a lo ancho.
-    const fov = w >= h ? 50 : 2 * Math.atan(Math.tan((25 * Math.PI) / 180) * (h / w)) * (180 / Math.PI);
+    // En una franja baja y ancha (teléfono horizontal con el mando abierto) se cierra para que la excavadora no se vea diminuta.
+    let fov = aspecto >= 1 ? 50 : 2 * Math.atan(Math.tan((25 * Math.PI) / 180) / aspecto) * (180 / Math.PI);
+    if (h < 300 && aspecto > 2) fov = Math.max(34, (50 * 2) / aspecto);
     this.camara.fov = Math.min(fov, 65);
+    if (barra) this.camara.setViewOffset(w, alto, 0, 0, w, h);
+    else this.camara.clearViewOffset();
     this.camara.updateProjectionMatrix();
   }
 

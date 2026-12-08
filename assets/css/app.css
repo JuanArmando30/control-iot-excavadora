@@ -636,6 +636,10 @@ body {
   border: 3px solid #ffffff22; border-top-color: var(--acento); border-right-color: #ffb02e; animation: girar 1s linear infinite;
 }
 .ia-carga[hidden] { display: none; }
+/* Teléfono vertical: la cámara aprovecha el alto (entre 4:3 y cuadrada; el video y el dibujo de la mano se recortan igual) */
+@media (orientation: portrait) and (max-width: 699.98px) {
+  .ia-escena { height: min(100cqh, 100cqw, 560px); aspect-ratio: auto; }
+}
 
 /* Guía de gestos (también indica en vivo qué gesto se reconoce) */
 .ia-guia {
@@ -674,6 +678,14 @@ body {
 .guia-giro .ia-emo { font-size: 1.3rem; }
 .guia-giro .ia-nom { font-size: .9rem; }
 .guia-giro .ia-nom small { display: block; margin-top: 2px; font-size: .8rem; line-height: 1.3; white-space: normal; overflow: visible; }
+/* Modo IA: la misma guía, abierta en una ventana con el botón «Gestos» */
+.ia-guia.en-modal { overflow: visible; gap: 6px; padding: 0; }
+.ia-guia.en-modal .ia-fila { padding: 8px 10px; }
+.ia-guia.en-modal .ia-emo { font-size: 1.3rem; }
+.ia-guia.en-modal .ia-nom { font-size: .9rem; }
+.ia-guia.en-modal .ia-nom small { display: block; margin-top: 2px; font-size: .78rem; white-space: normal; }
+.ia-guia.en-modal .ia-chip { width: 28px; height: 28px; }
+.ia-guia.en-modal .ia-chip .ico { width: 17px; height: 17px; }
 
 /* ---------------------------------- Voz --------------------------------- */
 .voz { display: grid; gap: 8px; width: 100%; max-width: 560px; align-content: center; }
@@ -937,16 +949,9 @@ body {
   grid-template-areas: "modos modos" "aviso aviso" "izq der" "centro centro" "estado estado";
 }
 .mando[data-modo="voz"] { grid-template-areas: "modos modos" "aviso aviso" "voz voz" "centro centro" "estado estado"; }
-.mando[data-modo="ia"] {
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "modos modos" "aviso aviso" "izq izq" "der der" "centro centro" "estado estado";
-}
-.mando[data-modo="ia"] .pad-ia-guia .pad-titulo { display: none; }
-.mando[data-modo="ia"] .pad-ia-guia .ia-guia { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.mando[data-modo="ia"] .pad-ia-guia .ia-fila { padding: 3px 6px; gap: 5px; }
-.mando[data-modo="ia"] .pad-ia-guia .ia-chip { width: 21px; height: 21px; }
-.mando[data-modo="ia"] .pad-ia-guia .ia-fila[data-forma="Closed_Fist"],
-.mando[data-modo="ia"] .pad-ia-guia .ia-fila[data-forma="Victory"] { grid-column: 1 / -1; }
+/* Modo IA en teléfono: la cámara ocupa todo el panel; la guía de gestos se abre con el botón «Gestos» */
+.mando[data-modo="ia"] { grid-template-areas: "modos modos" "aviso aviso" "izq izq" "centro centro" "estado estado"; }
+.mando[data-modo="ia"] .pad-ia-guia { display: none; }
 /* Giroscopio en vertical: el indicador ocupa todo el ancho (brazo y pala son gestos; la guía está en «Gestos») */
 .mando[data-modo="giro"] { grid-template-areas: "modos modos" "aviso aviso" "izq izq" "centro centro" "estado estado"; }
 .mando-modos { grid-area: modos; display: flex; width: 100%; }
@@ -995,13 +1000,7 @@ body {
     grid-template-columns: minmax(0, 1fr) var(--centro);
     grid-template-areas: "aviso aviso" "voz modos" "voz centro" "estado estado";
   }
-  .mando[data-modo="ia"] {
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "aviso aviso aviso" "izq modos der" "izq centro der" "estado estado estado";
-  }
-  .mando[data-modo="ia"] .pad-ia-guia .pad-titulo { display: block; }
-  .mando[data-modo="ia"] .pad-ia-guia .ia-guia { grid-template-columns: minmax(0, 1fr); }
-  .mando[data-modo="ia"] .pad-ia-guia .ia-chip { width: 24px; height: 24px; }
+  .mando[data-modo="ia"],
   .mando[data-modo="giro"] {
     grid-template-columns: minmax(0, 1fr) var(--centro);
     grid-template-areas: "aviso aviso" "izq modos" "izq centro" "estado estado";
@@ -1021,6 +1020,16 @@ body {
 @media (min-width: 900px) and (min-height: 600px) {
   .mando-modos button { padding: 5px 2px; font-size: .66rem; gap: 2px; }
   .mando-modos button .ico { width: 18px; height: 18px; }
+}
+/* Pantallas grandes: hay espacio para la guía de gestos a la derecha, así que el botón «Gestos» sobra */
+@media (min-width: 900px) and (min-height: 600px) {
+  .mando[data-modo="ia"] {
+    grid-template-columns: minmax(0, 1fr) var(--centro) minmax(0, 1fr);
+    grid-template-areas: "aviso aviso aviso" "izq modos der" "izq centro der" "estado estado estado";
+  }
+  .mando[data-modo="ia"] .pad-ia-guia { display: flex; }
+  .mando[data-modo="ia"] .pad-ia-guia .ia-guia { grid-template-columns: minmax(0, 1fr); }
+  .mando[data-modo="ia"] #btnGuiaIA { display: none; }
 }
 @media (min-width: 900px) and (min-height: 600px) {
   .cbtn-sec { min-height: 68px; font-size: .74rem; }
@@ -1420,8 +1429,44 @@ html.con-xr, html.con-xr body { background: transparent !important; }
 .capa-ar-mando-btn[aria-pressed="false"] { border-color: var(--acento); color: var(--acento); }
 .capa-ar.en-xr .capa-ar-mando .pad { background: #0a143470; }
 .mando-modos button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* Teléfono vertical en 3D/AR: el mando se compacta (el estado ya se ve arriba, en el chip de acción)
+   y los modos que necesitan superficie (cámara, deslizar, giroscopio) reciben más alto. */
+@media (orientation: portrait) and (max-width: 699.98px) {
+  .capa-ar:not(.mando-min) .capa-ar-mando:has(.mando:is([data-modo="ia"], [data-modo="tactil"], [data-modo="giro"])) { height: min(64dvh, 560px); }
+  .capa-ar .mando { --g: 6px; padding: 6px; }
+  .capa-ar .mando .pad-titulo, .capa-ar .mando .linea-estado { display: none; }
+  .capa-ar .mando .pad { padding: 4px; }
+  .capa-ar .mando-modos button { min-height: 40px; }
+  .capa-ar .fila-centro .cbtn-sec { min-height: 44px; }
+  .capa-ar .stop { min-height: 46px; }
+  .capa-ar .giro-estado { -webkit-line-clamp: 1; }
+  /* Voz: micrófono más chico y la transcripción con alto fijo para que se vean los interruptores, el campo y las frases */
+  .capa-ar .vista-voz { place-items: stretch; }
+  .capa-ar .voz { gap: 6px; align-content: start; }
+  .capa-ar .voz-fila { gap: 8px; }
+  .capa-ar .mic { width: 56px; height: 56px; }
+  .capa-ar .mic .ico { width: 26px; height: 26px; }
+  .capa-ar .voz-transcr { max-height: 92px; overflow-y: auto; padding: 6px 8px; font-size: .82rem; }
+  .capa-ar .chips { flex-wrap: nowrap; }            /* frases en una sola fila que se desliza de lado */
+}
+/* Teléfonos bajos en vertical: la voz también necesita el alto extra para que quepan el campo y las frases */
+@media (orientation: portrait) and (max-width: 699.98px) and (max-height: 740px) {
+  .capa-ar:not(.mando-min) .capa-ar-mando:has(.mando[data-modo="voz"]) { height: min(64dvh, 560px); }
+  .capa-ar .voz-transcr { max-height: 70px; }
+}
 @media (orientation: landscape) and (max-height: 520px) {
-  .capa-ar-mando { height: 62dvh; }
+  /* Modo IA: botones a un lado para que la cámara use todo el alto */
+  .ia { display: grid; grid-template-columns: minmax(0, 1fr) 132px; grid-template-rows: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; }
+  .ia .ia-zona { grid-row: 1 / 3; height: 100%; }
+  .ia .giro-acciones { flex-direction: column; align-self: end; }
+  .ia .giro-acciones .btn-giro { flex: none; }
+  .ia .giro-estado { align-self: start; text-align: left; -webkit-line-clamp: 3; }
+  /* Voz en 3D: la transcripción con alto fijo y las frases en una fila */
+  .capa-ar .voz { gap: 6px; }
+  .capa-ar .voz-transcr { max-height: 70px; overflow-y: auto; padding: 5px 8px; font-size: .8rem; }
+  .capa-ar .chips { flex-wrap: nowrap; }
+  .capa-ar-mando { height: 58dvh; }
   .capa-ar-barra { gap: 4px; }
   .capa-ar-btn { min-height: 34px; padding: 4px 9px; }
   .capa-ar-pista { top: calc(env(safe-area-inset-top, 0px) + 50px); }

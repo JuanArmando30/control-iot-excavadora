@@ -146,7 +146,8 @@
         </div>
       </div>
 
-      <!-- Modo IA: cámara con la mano dibujada encima + guía de gestos -->
+      <!-- Modo IA: cámara con la mano dibujada encima. La guía de gestos se abre con «Gestos»
+           (en pantallas grandes también se ve en la columna derecha). -->
       <div class="pad pad-izq pad-ia" role="group" aria-labelledby="tPadIA" data-vista="ia" hidden>
         <h3 id="tPadIA" class="pad-titulo">Gestos con la mano · IA</h3>
         <div class="ia">
@@ -170,6 +171,8 @@
           <div class="giro-acciones">
             <button id="btnIA" class="btn-giro" type="button" aria-pressed="false" aria-describedby="iaEstado">
               <svg class="ico" aria-hidden="true"><use href="assets/icons/sprite.svg#i-play"/></svg><span>Activar cámara</span></button>
+            <button id="btnGuiaIA" class="btn-giro btn-giro-guia" type="button" title="Cómo se usa: gestos con la mano" aria-label="Ver los gestos con la mano">
+              <svg class="ico" aria-hidden="true"><use href="assets/icons/sprite.svg#i-question"/></svg><span>Gestos</span></button>
           </div>
           <p id="iaEstado" class="giro-estado" aria-live="polite">Toca «Activar cámara» y pon la mano frente a ella.</p>
         </div>

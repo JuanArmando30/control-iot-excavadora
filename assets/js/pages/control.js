@@ -250,6 +250,28 @@ $("btnIA").addEventListener("click", () => {
   if (!puedeMover()) { explicarBloqueo(); return; }
   gestos.activar();                   // dentro del toque: el navegador pide permiso de cámara
 });
+$("btnGuiaIA").addEventListener("click", abrirGuiaIA);
+
+/**
+ * Guía de gestos con la mano en una ventana: en el teléfono la cámara se queda con todo el espacio.
+ * Se mueve el mismo nodo (no una copia) para que siga marcando gestos disponibles; al cerrar vuelve a su lugar.
+ * La cámara se pausa mientras se lee (no se ve la imagen y no debe mover el carrito sin que se note).
+ */
+function abrirGuiaIA() {
+  if (gestos.activo || gestos.cargando) gestos.pausar("En pausa mientras ves la guía. Toca «Activar cámara» para seguir.");
+  const guia = $("guiaIA");
+  const casa = guia.parentElement;
+  guia.classList.add("en-modal");
+  const ctx = abrirModal({
+    titulo: "Gestos con la mano",
+    cuerpo: [el("p", { class: "ayuda mt-0 mb-2", text: "Primero muestra la mano abierta ✋; luego haz el gesto y muévela como un joystick." }), guia],
+    acciones: [{ texto: "Entendido", clase: "btn-primary" }],
+  });
+  ctx.form.closest(".modal").addEventListener("hide.bs.modal", () => {
+    guia.classList.remove("en-modal");
+    casa.append(guia);
+  }, { once: true });
+}
 
 /** Reproduce en el mando (en el modo que esté abierto) lo que hace la DEMO. */
 const demoVisor = new DemoVisor({
