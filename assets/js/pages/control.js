@@ -250,7 +250,7 @@ $("btnIA").addEventListener("click", () => {
   if (!puedeMover()) { explicarBloqueo(); return; }
   gestos.activar();                   // dentro del toque: el navegador pide permiso de cámara
 });
-$("btnGuiaIA").addEventListener("click", abrirGuiaIA);
+$("btnGuiaIA")?.addEventListener("click", abrirGuiaIA);   // «?.»: un index.html viejo en caché no rompe la página
 
 /**
  * Guía de gestos con la mano en una ventana: en el teléfono la cámara se queda con todo el espacio.
