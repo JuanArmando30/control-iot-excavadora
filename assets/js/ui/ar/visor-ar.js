@@ -7,6 +7,7 @@
  *    cámara, pellizcar o rueda = acercar).
  * El mando (#mando) se MUEVE a la capa mientras está abierta y vuelve a su lugar al cerrar:
  * conserva sus eventos y su estado. three.js se descarga solo la primera vez que se abre.
+ * `embebido` (Monitoreo): solo 3D, dentro de una tarjeta de la página, sin mando ni pantalla completa.
  */
 import { CONFIG } from "../../config.js";
 import { ETIQUETA_ACCION } from "../../domain/gemelo.js";
@@ -31,17 +32,19 @@ const PISTAS = {
   buscar: "Apunta la cámara al piso y muévela despacio hasta que aparezca el aro.",
   colocar: "Toca la pantalla (fuera de los controles) para colocar la excavadora.",
   tresd: "Vista 3D: arrastra para girar la cámara; pellizca o usa la rueda para acercar.",
+  embebido: "Arrastra para girar la cámara; pellizca o usa la rueda para acercar.",
 };
 
 export class VisorAR {
   /**
    * @param {{ui: {capa:HTMLElement, escena:HTMLElement, ranura:HTMLElement, mando:HTMLElement, tipo:HTMLElement,
    *   accion:HTMLElement, pista:HTMLElement, btnSalir:HTMLElement, btnTamano:HTMLElement,
-   *   btnRecolocar:HTMLElement, btnMando:HTMLElement}, gemelo: import("../../domain/gemelo.js").Gemelo,
-   *   onEntrar?: (tipo:"ar"|"3d") => void, onSalir?: () => void, onAviso?: (texto:string, tipo?:string) => void}} op
+   *   btnRecolocar:HTMLElement, btnMando?:HTMLElement}, gemelo: import("../../domain/gemelo.js").Gemelo,
+   *   embebido?: boolean, onEntrar?: (tipo:"ar"|"3d") => void, onSalir?: () => void,
+   *   onAviso?: (texto:string, tipo?:string) => void}} op  Con `embebido` no hacen falta ranura, mando ni btnMando.
    */
-  constructor({ ui, gemelo, onEntrar = () => {}, onSalir = () => {}, onAviso = () => {} }) {
-    Object.assign(this, { ui, gemelo, onEntrar, onSalir, onAviso });
+  constructor({ ui, gemelo, embebido = false, onEntrar = () => {}, onSalir = () => {}, onAviso = () => {} }) {
+    Object.assign(this, { ui, gemelo, embebido, onEntrar, onSalir, onAviso });
     this.estado = "cerrado";             // cerrado | abriendo | ar | 3d
     this.ar = false;                     // se sabe al arrancar (soportaAR)
     this.escalaIdx = 0;
@@ -50,7 +53,7 @@ export class VisorAR {
     ui.btnSalir.addEventListener("click", () => this.cerrar());
     ui.btnTamano.addEventListener("click", () => this._cambiarTamano());
     ui.btnRecolocar.addEventListener("click", () => this._recolocar());
-    ui.btnMando.addEventListener("click", () => {
+    ui.btnMando?.addEventListener("click", () => {
       const min = ui.capa.classList.toggle("mando-min");
       ui.btnMando.setAttribute("aria-pressed", String(!min));
       if (!min) {                  // fuerza a recalcular las cruceta/joystick (miden su hueco con container queries)
@@ -84,7 +87,7 @@ export class VisorAR {
     this.estado = "abriendo";
     this._montar();
     let sesion = null, motivo = "";
-    if (this.ar) {
+    if (this.ar && !this.embebido) {
       try {
         sesion = await navigator.xr.requestSession("immersive-ar", {
           requiredFeatures: ["hit-test"], optionalFeatures: ["dom-overlay"], domOverlay: { root: document.body },
@@ -130,13 +133,14 @@ export class VisorAR {
   /* ------------------------------ Montaje ------------------------------ */
   _montar() {
     const { ui } = this;
-    this.origen = { padre: ui.mando.parentNode, sig: ui.mando.nextSibling };
-    ui.ranura.append(ui.mando);
     ui.capa.hidden = false;
     ui.capa.classList.remove("en-xr", "en-3d");
     ui.accion.textContent = "Quieta";
     ui.tipo.textContent = "…";
     this._pista("");
+    if (this.embebido) return;                          // tarjeta dentro de la página: nada más que mover
+    this.origen = { padre: ui.mando.parentNode, sig: ui.mando.nextSibling };
+    ui.ranura.append(ui.mando);
     document.documentElement.classList.add("con-ar");
     ui.btnSalir.focus({ preventScroll: true });          // el botón «AR» queda oculto con la barra superior
   }
@@ -179,7 +183,9 @@ export class VisorAR {
     sol.position.set(0.6, 1.2, 0.8);
     escena.add(sol);
 
-    this.modelo = crearExcavadora(THREE, { giroPala: CONFIG.ar.giroPala });
+    this.modelo = crearExcavadora(THREE, {
+      giroPala: CONFIG.ar.giroPala, giroTorreMax: (CONFIG.ar.giroCabinaGrados * Math.PI) / 180,
+    });
     this.ancla = new THREE.Group();          // dónde se colocó (AR) · origen del escenario (3D)
     this.ancla.add(this.modelo.raiz);
     this.ancla.scale.setScalar(this._escala());
@@ -267,7 +273,7 @@ export class VisorAR {
     this.ui.capa.classList.add("en-3d");
     this.ui.tipo.textContent = "3D";
     this.ui.btnRecolocar.querySelector("span").textContent = "Centrar";
-    this._pista(PISTAS.tresd);
+    this._pista(this.embebido ? PISTAS.embebido : PISTAS.tresd);
     this.tPista = setTimeout(() => this._pista(""), 6000);
     this.estado = "3d";
     renderer.setAnimationLoop(this._cuadro);
@@ -279,7 +285,7 @@ export class VisorAR {
     this.renderer.setSize(w, h);
     // La barra de botones tapa la parte de arriba: se dibuja como si la vista midiera «barra» px más
     // y se recorta ese extra por abajo; así el centro (la excavadora) baja a la mitad de la zona libre.
-    const barra = h > 104 ? 52 : 0;
+    const barra = !this.embebido && h > 104 ? 52 : 0;                 // en la tarjeta la barra va fuera de la vista
     const alto = h + barra;
     const aspecto = w / alto;
     this.camara.aspect = aspecto;

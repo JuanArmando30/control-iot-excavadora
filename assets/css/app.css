@@ -748,6 +748,37 @@ body {
   .historial .tabla-mov-caja { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
 
+/* ---- Excavadora en vivo (botón «3D» de Monitoreo) ----
+   Teléfono: arriba de todo, a lo ancho. PC: en la columna izquierda, junto a la tabla (que ocupa las dos filas). */
+.gemelo-mon .tarjeta-h { margin-bottom: 10px; }
+.gemelo-mon-acc { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.gemelo-mon .capa-ar-chip, .gemelo-mon .capa-ar-btn { box-shadow: none; }
+.gemelo-mon .capa-ar-btn { min-height: 36px; padding: 4px 10px; }
+.gemelo-mon-vista {
+  position: relative; height: clamp(230px, 62vw, 340px); border-radius: 14px; overflow: hidden;
+  border: 1px solid #1a2a60; background: #0a1434;
+}
+.gemelo-mon-escena { position: absolute; inset: 0; }
+.gemelo-mon-escena canvas { display: block; width: 100% !important; height: 100% !important; }
+.gemelo-mon-accion { position: absolute; left: 10px; top: 10px; z-index: 1; max-width: calc(100% - 20px); pointer-events: none; }
+.gemelo-mon-pista {
+  position: absolute; left: 50%; bottom: 10px; z-index: 1; transform: translateX(-50%); width: min(92%, 360px); margin: 0;
+  padding: 6px 10px; border-radius: 10px; text-align: center; font-size: .78rem; line-height: 1.3;
+  color: var(--texto); background: #0a1434d9; border: 1px solid var(--panel-borde); pointer-events: none;
+}
+.gemelo-mon .ayuda { margin-top: 8px; font-size: .76rem; }
+#btnGemelo[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff inset, 0 0 14px #46d3ff88; }
+/* En teléfono queda justo arriba de la tabla (el último movimiento sigue primero). */
+.mon-grid.con-gemelo .ultimo { order: -1; }
+@media (max-width: 420px) { .gemelo-mon-acc .capa-ar-btn span { display: none; } }
+@media (min-width: 992px) {
+  .mon-grid.con-gemelo { grid-template-areas: "gemelo historial" "ultimo historial"; grid-template-rows: auto 1fr; }
+  .mon-grid.con-gemelo .gemelo-mon { grid-area: gemelo; }
+  .mon-grid.con-gemelo .ultimo { grid-area: ultimo; }
+  .mon-grid.con-gemelo .historial { grid-area: historial; }
+  .gemelo-mon-vista { height: clamp(260px, 30vw, 360px); }
+}
+
 /* ---- Insignia de frescura (texto + icono + color: nunca solo color) ---- */
 .frescura {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 99px;

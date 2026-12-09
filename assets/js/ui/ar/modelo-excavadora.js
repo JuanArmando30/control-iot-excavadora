@@ -50,9 +50,11 @@ function texturaSombra(THREE) {
 
 /**
  * @param {typeof import("three")} THREE
- * @param {{giroPala?: "cuchara"|"torre"}} [op]
+ * @param {{giroPala?: "cuchara"|"torre", giroTorreMax?: number}} [op] giroTorreMax: radianes que puede
+ *   girar la cabina a cada lado desde el frente (la real llega a media vuelta en total: π/2).
  */
-export function crearExcavadora(THREE, { giroPala = "cuchara" } = {}) {
+export function crearExcavadora(THREE, { giroPala = "cuchara", giroTorreMax = Math.PI / 2 } = {}) {
+  const LIM_TORRE = [-giroTorreMax, giroTorreMax];
   const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.1, ...extra });
   const M = {
     amarillo: std(COLORES.amarillo, { roughness: 0.42, metalness: 0.15 }),
@@ -309,16 +311,19 @@ export function crearExcavadora(THREE, { giroPala = "cuchara" } = {}) {
       st.brazo = limitar(st.brazo + (a === "subir" ? 1 : -1) * VEL.brazo * dt, LIM.brazo);
     } else if (a === "palaIzq" || a === "palaDer") {
       const s = a === "palaIzq" ? 1 : -1;
-      if (giroPala === "torre") st.torre += s * VEL.torre * dt;
+      // La cabina se detiene en su tope (como la real), aunque la orden siga.
+      if (giroPala === "torre") st.torre = limitar(st.torre + s * VEL.torre * dt, LIM_TORRE);
       else st.pala = limitar(st.pala - s * VEL.pala * dt, LIM.pala);    // izquierda = recoger la pala
     }
+    // En el tope ya no se mueve: deja de brillar.
+    const enTope = giroPala === "torre" && ((a === "palaIzq" && st.torre >= LIM_TORRE[1]) || (a === "palaDer" && st.torre <= LIM_TORRE[0]));
     for (const o of orugas) { o.s += o.lado > 0 ? dIzq : dDer; if (dIzq || dDer) colocarZapatas(o); }
 
     // Resalta la pieza que se está moviendo.
     const brillo = 0.35 + 0.15 * Math.sin(st.t * 10);
     resaltables.brazo.emissiveIntensity = resaltables.antebrazo.emissiveIntensity = (a === "subir" || a === "bajar") ? brillo : 0;
     resaltables.pala.emissiveIntensity = (a === "palaIzq" || a === "palaDer") && giroPala !== "torre" ? brillo : 0;
-    resaltables.torre.emissiveIntensity = (a === "palaIzq" || a === "palaDer") && giroPala === "torre" ? brillo * 0.6 : 0;
+    resaltables.torre.emissiveIntensity = (a === "palaIzq" || a === "palaDer") && giroPala === "torre" && !enTope ? brillo * 0.6 : 0;
 
     // Luz: faros y haces.
     M.faro.emissiveIntensity = e.luz ? 2.2 : 0;

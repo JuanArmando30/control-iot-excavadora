@@ -9,6 +9,8 @@
  *  4. Tabla de los últimos diez movimientos PERSISTIDOS (GET /historial). Un
  *     evento WSS de movimiento individual dispara una consulta (agrupada y sin
  *     consultas simultáneas) que reconcilia la tabla sin recargar la página.
+ *  + Botón «3D» (barra superior): la excavadora en 3D moviéndose en vivo, en una tarjeta junto a
+ *    la tabla. Usa el mismo gemelo que Control (eventos WSS); solo muestra, no envía órdenes.
  *  + Registro técnico de eventos WSS, plegado.
  */
 import "../core/guardia-invitado.js";           // invitado con reserva en esta pestaña → vuelve a su control
@@ -18,8 +20,10 @@ import { WS } from "../core/ws-client.js";
 import { Catalogo } from "../domain/catalogo.js";
 import { DemoService } from "../domain/demo-service.js";
 import { UltimoMovimiento, HistorialReciente, FUENTE } from "../domain/monitoreo-estado.js";
+import { Gemelo } from "../domain/gemelo.js";
+import { VisorAR } from "../ui/ar/visor-ar.js";
 import { inicializarClave } from "../ui/clave-dialog.js";
-import { $, el, hora, icono } from "../ui/dom.js";
+import { $, el, hora, icono, toast } from "../ui/dom.js";
 import { elegirUnidad, identidadWs, resolverUnidad } from "../core/unidad-activa.js";
 import { iniciarConectividad, montarSelectorUnidad, soltarAlCerrarSesion, textoEvento } from "./comun.js";
 
@@ -291,9 +295,64 @@ function agregarFila(ev) {
   $("eventosVacio").hidden = true;
 }
 
+/* ------------------- Excavadora en vivo (gemelo 3D) ------------------- */
+let codigoDetener = null;                 // del catálogo (se carga al iniciar)
+const gemelo = new Gemelo({ codigoDetener: () => codigoDetener });
+
+/* Luz, sonido y encendido son interruptores: Control guarda su estado en este navegador. Aquí se
+   leen al entrar, se siguen con las órdenes difundidas y se vuelven a leer si Control los cambia. */
+const LLAVE_INTERRUPTORES = `vehiculoIot.interruptores.v3.${V}`;
+const interruptores = {};
+function leerInterruptores() {
+  let g = {};
+  try { g = JSON.parse(localStorage.getItem(LLAVE_INTERRUPTORES) || "{}") || {}; } catch { /* modo privado */ }
+  for (const [c, t] of Object.entries(CONFIG.interruptores)) {
+    interruptores[c] = typeof g[c] === "boolean" ? g[c] : !!t.inicial;
+    gemelo.setInterruptor(Number(c), interruptores[c]);
+  }
+}
+leerInterruptores();
+window.addEventListener("storage", (e) => { if (e.key === LLAVE_INTERRUPTORES) leerInterruptores(); });
+
+const btnGemelo = $("btnGemelo");
+const monGrid = $("monGrid");
+const visor = new VisorAR({
+  embebido: true,
+  gemelo,
+  ui: {
+    capa: $("tarjetaGemelo"), escena: $("monEscena"), tipo: $("monTipo"), accion: $("monAccion"), pista: $("monPista"),
+    btnSalir: $("btnCerrarMon"), btnTamano: $("btnTamanoMon"), btnRecolocar: $("btnCentrarMon"),
+  },
+  onEntrar: () => btnGemelo.setAttribute("aria-pressed", "true"),
+  onSalir: () => {
+    btnGemelo.setAttribute("aria-pressed", "false");
+    monGrid.classList.remove("con-gemelo");
+    btnGemelo.focus({ preventScroll: true });
+  },
+  onAviso: (texto, tipo) => toast(texto, tipo),
+});
+visor.conexion(false);
+btnGemelo.addEventListener("click", async () => {
+  if (visor.abierto) { visor.cerrar(); return; }
+  monGrid.classList.add("con-gemelo");
+  await visor.abrir();
+  if (!visor.abierto) { monGrid.classList.remove("con-gemelo"); return; }    // no se pudo abrir (three.js o WebGL)
+  $("tarjetaGemelo").scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+
+async function cargarCatalogo() {
+  try { codigoDetener = new Catalogo(await api.comandos(V)).detener?.codigo ?? null; } catch { /* sin catálogo: DETENER llega por el reporte de la unidad o a los 3 s */ }
+}
+
 ws.addEventListener("mensaje", (e) => {
   const ev = e.detail;                    // ya validado: evento conocido y del mismo vehículo
   if (ev.evento === "pong") return;
+  gemelo.evento(ev);                      // la excavadora 3D imita lo que hace la real
+  if ((ev.evento === "movimiento_individual" || ev.evento === "demo_movimiento") && CONFIG.interruptores[ev.codigo]) {
+    interruptores[ev.codigo] = !interruptores[ev.codigo];
+    gemelo.setInterruptor(Number(ev.codigo), interruptores[ev.codigo]);
+  }
+  if (ev.evento === "demo_finalizada" || ev.evento === "demo_cancelada") gemelo.parar();
   totalEventos++;
   $("cntEventos").textContent = `${totalEventos} evento${totalEventos === 1 ? "" : "s"}`;
   demo.procesarEvento(ev);
@@ -310,6 +369,7 @@ ws.addEventListener("mensaje", (e) => {
 ws.addEventListener("estado", (e) => {
   const antes = wsAbierto;
   wsAbierto = e.detail.estado === WS.ABIERTO;
+  visor.conexion(wsAbierto);
   if (wsAbierto && !antes) {
     // Conexión nueva o recuperada: lo que pasó mientras tanto se recupera por REST.
     cargarEstado();
@@ -342,5 +402,5 @@ $("wsUrl").textContent = CONFIG.wsUrl(V);
   pintarUltimo();
   pintarTablaMensaje("cargando", "Cargando historial…");
   ws.conectar();
-  await Promise.all([cargarVehiculo(), cargarEstado(), cargarHistorial(), demo.sincronizar().catch(() => {})]);
+  await Promise.all([cargarVehiculo(), cargarEstado(), cargarHistorial(), cargarCatalogo(), demo.sincronizar().catch(() => {})]);
 })();
